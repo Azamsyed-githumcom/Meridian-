@@ -1,0 +1,40 @@
+import { useState } from "react";
+import { api, ApiError } from "@/utils/api.js";
+import { FieldError } from "./FieldError.js";
+import { Plus } from "../Icons.js";
+import type { ApiState } from "@/utils/types.js";
+
+export function CategoryForm({ onCreated }: { onCreated?: () => void }) {
+  const [state, setState] = useState<ApiState>({ status: "idle" });
+  const [pending, setPending] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setPending(true);
+    setState({ status: "idle" });
+    const form = new FormData(e.currentTarget);
+    try {
+      const res = await api.post<{ status: string; message: string }>("/admin/categories", Object.fromEntries(form));
+      setState({ status: "success", message: res.message });
+      (e.currentTarget as HTMLFormElement).reset();
+      onCreated?.();
+    } catch (err) {
+      if (err instanceof ApiError) setState({ status: "error", message: err.message, errors: err.errors });
+      else setState({ status: "error", message: "Something went wrong." });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="stack-form">
+      {state.message && <div className={`form-message ${state.status}`} role="status">{state.message}</div>}
+      <label className="field"><span>Category name</span><input name="name" placeholder="e.g. Ceramics" required /><FieldError errors={state.errors?.name} /></label>
+      <label className="field"><span>Description</span><textarea name="description" rows={3} placeholder="What belongs in this discipline?" required /><FieldError errors={state.errors?.description} /></label>
+      <label className="field"><span>Image URL</span><input name="imageUrl" placeholder="https://…" required /><FieldError errors={state.errors?.imageUrl} /></label>
+      <button type="submit" className="button-dark" disabled={pending} aria-busy={pending}>
+        {pending ? "Adding…" : <><Plus className="icon-16" /> Add category</>}
+      </button>
+    </form>
+  );
+}

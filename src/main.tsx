@@ -1,0 +1,18 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import { AuthProvider } from "@/hooks/auth.js";
+import { CartProvider } from "@/hooks/cart.js";
+import { App } from "./App.js";
+
+import "./styles/globals.css";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <BrowserRouter>
+      <AuthProvider><CartProvider>
+        <App />
+      </CartProvider></AuthProvider>
+    </BrowserRouter>
+  </React.StrictMode>,
+);
