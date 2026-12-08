@@ -13,6 +13,7 @@ export type Category = {
   description: string;
   imageUrl: string;
   position: number;
+  subcategories?: string[];
   products?: { id: string }[];
   _count?: { products: number };
 };
@@ -56,6 +57,12 @@ export type Product = {
   rejectionReason: string | null;
   views: number;
   featured: boolean;
+  partNumber?: string;
+  manufacturer?: string;
+  equipmentBrand?: string;
+  equipmentModel?: string;
+  partType?: string;
+  availability?: "IN_STOCK" | "LIMITED" | "ON_REQUEST";
   submittedAt: string | null;
   reviewedAt: string | null;
   createdAt: string;
@@ -86,6 +93,8 @@ export type Inquiry = {
   company: string | null;
   quantity: number | null;
   message: string;
+  attachmentName?: string | null;
+  partNumber?: string | null;
   status: string;
   createdAt: string;
   product?: {

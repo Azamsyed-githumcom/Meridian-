@@ -10,8 +10,8 @@ export function RegisterPage() {
       <div className="auth-panel">
         <div className="auth-panel-head">
           <span className="section-number">New account</span>
-          <h2>Join the<br /><em>index.</em></h2>
-          <p>Create your Meridian account to start sourcing or listing products.</p>
+          <h2>Create your<br /><em>account.</em></h2>
+          <p>Create an account to manage quotes, fleet parts and supplier information.</p>
         </div>
         <AuthForm mode="register" defaultRole={role} />
       </div>

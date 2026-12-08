@@ -1,97 +1,199 @@
-import { FormEvent, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { FormEvent, useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
-import { BagIcon, CloseIcon, CommandSearchIcon, Mark, MenuIcon, ProfileIcon } from "./Icons.js";
-import { api } from "@/utils/api.js";
 import { useCart } from "@/hooks/cart.js";
+import { api } from "@/utils/api.js";
+import {
+  ArrowRight,
+  BagIcon,
+  ChevronDown,
+  CloseIcon,
+  GlobeIcon,
+  MenuIcon,
+  ProfileIcon,
+  SearchIcon,
+} from "./Icons.js";
 
 const navItems = [
-  { to: "/marketplace", label: "Catalogue" },
-  { to: "/suppliers", label: "Suppliers" },
+  { to: "/", label: "Home" },
+  { to: "/products", label: "Products" },
+  { to: "/parts-search", label: "Parts Search" },
+  { to: "/markets", label: "Markets" },
+  { to: "/services", label: "Services" },
+  { to: "/about", label: "Company" },
+  { to: "/contact", label: "Contact" },
+];
+
+const regions = [
+  { code: "CA", label: "Canada", currency: "CAD" },
+  { code: "US", label: "United States", currency: "USD" },
+  { code: "GL", label: "Global", currency: "USD" },
 ];
 
 export function SiteHeader() {
   const { user, refresh } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { items } = useCart();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [globalOpen, setGlobalOpen] = useState(false);
+  const [region, setRegion] = useState(regions[0]);
   const [query, setQuery] = useState("");
-  const closeMenu = () => setMenuOpen(false);
-  const openMobileSearch = () => {
-    closeMenu();
-    setSearchOpen(true);
-  };
-
-  const handleLogout = async () => {
-    await api.post("/auth/logout");
-    await refresh();
-    closeMenu();
-    navigate("/");
-  };
-  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const value = query.trim();
-    setSearchOpen(false);
-    navigate(value ? `/marketplace?q=${encodeURIComponent(value)}` : "/marketplace");
-  };
+  const [scrolled, setScrolled] = useState(false);
 
   const workspaceHref = user?.role === "ADMIN" ? "/admin" : user?.role === "SUPPLIER" ? "/dashboard" : "/account";
-  const workspaceLabel = user?.role === "ADMIN" ? "Review desk" : user?.role === "SUPPLIER" ? "Supplier studio" : "My account";
+  const isHome = location.pathname === "/";
 
-  return (
-    <header className="site-header">
-      <div className="nav-aurora" aria-hidden="true" />
-      <div className="nav-shell">
-        <Link to="/" className="brand" aria-label="Meridian home">
-          <Mark className="brand-mark" />
-          <span className="brand-word">MERIDIAN</span>
-          <span className="brand-sub">trade index</span>
+  useEffect(() => { setMenuOpen(false); setSearchOpen(false); setGlobalOpen(false); }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setSearchOpen(false);
+    navigate(`/parts-search${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
+  };
+
+  const logout = async () => { await api.post("/auth/logout"); await refresh(); navigate("/"); };
+
+  return <header className={`ns-header ${isHome ? "ns-header--overlay" : ""} ${scrolled ? "ns-header--scrolled" : ""}`}>
+    <div className="ns-header__inner">
+      <Link to="/" className="ns-brand" aria-label="Northstar home">
+        <img className="ns-brand__logo" src="/images/logo.png" alt="Northstar — Industrial Parts & Supply" />
+      </Link>
+
+      <span className="ns-header__sep" aria-hidden="true" />
+
+      <nav className="ns-nav" aria-label="Primary navigation">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === "/"}
+            className={({ isActive }) => `ns-nav__link ${isActive ? "is-active" : ""}`}
+          >
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="ns-actions">
+        <span className="ns-actions__sep" aria-hidden="true" />
+        <div className="ns-global">
+          <button
+            type="button"
+            className="ns-global__btn"
+            aria-haspopup="true"
+            aria-expanded={globalOpen}
+            aria-label={`Region: ${region.label} (${region.currency})`}
+            onClick={() => { setGlobalOpen((open) => !open); setMenuOpen(false); }}
+          >
+            <GlobeIcon />
+            <span>{region.currency}</span>
+            <ChevronDown />
+          </button>
+          {globalOpen && (
+            <div className="ns-global__menu" role="menu">
+              {regions.map((option) => (
+                <button
+                  key={option.code}
+                  type="button"
+                  role="menuitem"
+                  className={option.code === region.code ? "is-selected" : ""}
+                  onClick={() => { setRegion(option); setGlobalOpen(false); }}
+                >
+                  <span>{option.label}</span>
+                  <em>{option.currency}</em>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <span className="ns-actions__sep" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="ns-icon-btn"
+          aria-label="Search parts"
+          aria-expanded={searchOpen}
+          onClick={() => { setSearchOpen((open) => !open); setMenuOpen(false); setGlobalOpen(false); }}
+        >
+          <SearchIcon />
+        </button>
+
+        <Link to={user ? workspaceHref : "/login"} className="ns-icon-btn ns-icon-btn--account" aria-label={user ? "Account" : "Sign in"}>
+          <ProfileIcon />
         </Link>
 
-        <nav className="desktop-nav nav-links" aria-label="Primary navigation">
-          {navItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => isActive ? "is-active" : undefined}>{item.label}</NavLink>)}
-          <Link to="/#how-it-works">Method</Link>
-          <Link to="/#journal">Journal</Link>
-        </nav>
+        <Link to="/cart" className="ns-icon-btn" aria-label="Cart">
+          <BagIcon />
+          {items.length > 0 && <b className="ns-cart-badge">{items.length}</b>}
+        </Link>
 
-        <div className="header-actions nav-actions">
-          <button className="header-icon nav-icon-button" type="button" aria-label="Search catalogue" aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}><CommandSearchIcon /></button>
-          <Link to={user ? workspaceHref : "/login"} className="header-icon nav-icon-button" aria-label={user ? workspaceLabel : "Sign in"}><ProfileIcon /></Link>
-          <Link to="/cart" className="header-icon nav-icon-button nav-cart" aria-label={`Sourcing list, ${items.length} items`}><BagIcon />{items.length > 0 && <b>{items.length}</b>}</Link>
-          <Link to="/register" className="nav-join">Join the index <span aria-hidden="true">↗</span></Link>
-        </div>
-
-        <button className="mobile-nav-toggle" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen}>
+        <button
+          type="button"
+          className="ns-menu-toggle"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          onClick={() => { setMenuOpen((open) => !open); setSearchOpen(false); setGlobalOpen(false); }}
+        >
           {menuOpen ? <CloseIcon /> : <MenuIcon />}
         </button>
       </div>
+    </div>
 
-      {menuOpen && <div className="mobile-nav-panel" role="dialog" aria-label="Navigation menu">
-        <div className="mobile-nav-heading"><span>Navigate</span><small>Meridian / 2030</small></div>
-        {navItems.map((item, index) => <NavLink key={item.to} to={item.to} onClick={closeMenu}><span>0{index + 1}</span>{item.label}<i>↗</i></NavLink>)}
-        <Link to="/#how-it-works" onClick={closeMenu}><span>03</span>Method<i>↗</i></Link>
-        <Link to="/#journal" onClick={closeMenu}><span>04</span>Journal<i>↗</i></Link>
-        <div className="mobile-menu-tools" aria-label="Quick actions">
-          <button type="button" onClick={openMobileSearch}><CommandSearchIcon /><span>Search</span></button>
-          <Link to={user ? workspaceHref : "/login"} onClick={closeMenu}><ProfileIcon /><span>{user ? "Account" : "Sign in"}</span></Link>
-          <Link to="/cart" onClick={closeMenu}><BagIcon /><span>List</span>{items.length > 0 && <b>{items.length}</b>}</Link>
+    <div className={`ns-mobile ${menuOpen ? "is-open" : ""}`} aria-hidden={!menuOpen}>
+      <div className="ns-mobile__inner">
+        {navItems.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className={({ isActive }) => `ns-mobile__link ${isActive ? "is-active" : ""}`}
+            onClick={() => setMenuOpen(false)}
+          >
+            {item.label}
+            <ArrowRight className="icon-16" />
+          </NavLink>
+        ))}
+        <div className="ns-mobile__foot">
+          <Link to={user ? workspaceHref : "/login"} onClick={() => setMenuOpen(false)}>{user ? "My account" : "Sign in"}</Link>
+          <Link to="/cart" onClick={() => setMenuOpen(false)}>Cart ({items.length})</Link>
+          <a href="tel:18005550148">1 800 555 0148</a>
+          {user && <button type="button" className="ns-mobile__signout" onClick={logout}>Sign out</button>}
         </div>
-        <div className="mobile-nav-utility">
-          <Link to={user ? workspaceHref : "/login"} onClick={closeMenu}>{user ? workspaceLabel : "Sign in"}</Link>
-          {user ? <button type="button" onClick={handleLogout}>Sign out</button> : <Link to="/register" onClick={closeMenu}>Create account</Link>}
-        </div>
-      </div>}
+      </div>
+    </div>
 
-      {searchOpen && <div className="search-panel" role="dialog" aria-modal="true" aria-label="Search the catalogue">
-        <button className="search-scrim" type="button" aria-label="Close search" onClick={() => setSearchOpen(false)} />
-        <form onSubmit={handleSearch} className="search-dialog">
-          <div className="search-dialog-head"><span>Search the index</span><button className="search-close" type="button" onClick={() => setSearchOpen(false)}>Esc <CloseIcon /></button></div>
-          <label htmlFor="site-search" className="sr-only">Search Meridian</label>
-          <div className="search-input-wrap"><CommandSearchIcon /><input id="site-search" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Products, materials, suppliers" /><button className="button-dark" type="submit">Search</button></div>
-          <small>Search across approved product dossiers and supplier studios.</small>
-        </form>
-      </div>}
-    </header>
-  );
+    {searchOpen && (
+      <div className="ns-search" role="dialog" aria-modal="true" aria-label="Search parts">
+        <button className="ns-search__scrim" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search" />
+        <div className="ns-search__panel">
+          <div className="ns-search__head">
+            <p>Parts search</p>
+            <button className="ns-search__close" type="button" onClick={() => setSearchOpen(false)} aria-label="Close search">
+              <CloseIcon />
+            </button>
+          </div>
+          <form onSubmit={submit} className="ns-search__form">
+            <SearchIcon />
+            <label htmlFor="ns-global-search" className="sr-only">Search parts</label>
+            <input
+              id="ns-global-search"
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Part number, brand, machine model, or keyword..."
+            />
+            <button type="submit">Search <ArrowRight /></button>
+          </form>
+        </div>
+      </div>
+    )}
+  </header>;
 }

@@ -7,8 +7,8 @@ export class ApiError extends Error {
 }
 
 type SessionUser = User & { supplierProfile?: (typeof suppliers)[number] | null };
-const sessionKey = "meridian-demo-user";
-const inquiriesKey = "meridian-demo-inquiries";
+const sessionKey = "northstar-parts-demo-user";
+const inquiriesKey = "northstar-parts-quote-requests";
 const getSession = (): SessionUser | null => {
   try { return JSON.parse(localStorage.getItem(sessionKey) ?? "null") as SessionUser | null; } catch { return null; }
 };
@@ -31,20 +31,21 @@ function productList(path: URL) {
   let items = [...products];
   const q = path.searchParams.get("q")?.toLowerCase();
   const category = path.searchParams.get("category");
-  const country = path.searchParams.get("country");
-  const min = Number(path.searchParams.get("min")); const max = Number(path.searchParams.get("max"));
-  if (q) items = items.filter((item) => `${item.name} ${item.summary} ${item.description} ${item.origin}`.toLowerCase().includes(q));
+  const manufacturer = path.searchParams.get("manufacturer");
+  const brand = path.searchParams.get("brand");
+  const availability = path.searchParams.get("availability");
+  if (q) items = items.filter((item) => `${item.name} ${item.summary} ${item.description} ${item.partNumber} ${item.manufacturer} ${item.equipmentBrand} ${item.equipmentModel} ${item.partType}`.toLowerCase().includes(q));
   if (category) items = items.filter((item) => item.category.slug === category);
-  if (country) items = items.filter((item) => item.origin === country);
-  if (Number.isFinite(min) && path.searchParams.has("min")) items = items.filter((item) => item.price >= min);
-  if (Number.isFinite(max) && path.searchParams.has("max")) items = items.filter((item) => item.price <= max);
+  if (manufacturer) items = items.filter((item) => item.manufacturer === manufacturer);
+  if (brand) items = items.filter((item) => item.equipmentBrand === brand);
+  if (availability) items = items.filter((item) => item.availability === availability);
   const sort = path.searchParams.get("sort");
   if (sort === "price-asc") items.sort((a, b) => a.price - b.price);
   if (sort === "price-desc") items.sort((a, b) => b.price - a.price);
   if (sort === "name") items.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "featured") items.sort((a, b) => Number(b.featured) - Number(a.featured));
   const page = Math.max(1, Number(path.searchParams.get("page")) || 1);
-  return { products: items.slice((page - 1) * 24, page * 24), total: items.length, page, totalPages: Math.max(1, Math.ceil(items.length / 24)), categories, countries: [...new Set(products.map((item) => item.origin).filter(Boolean))].map((country) => ({ country })) };
+  return { products: items.slice((page - 1) * 9, page * 9), total: items.length, page, totalPages: Math.max(1, Math.ceil(items.length / 9)), categories, manufacturers: [...new Set(products.map((item) => item.manufacturer).filter(Boolean))], brands: [...new Set(products.map((item) => item.equipmentBrand).filter(Boolean))] };
 }
 
 async function request<T>(method: string, rawPath: string, body?: unknown): Promise<T> {
@@ -59,7 +60,7 @@ async function request<T>(method: string, rawPath: string, body?: unknown): Prom
     setSession(next); const redirect = next.role === "ADMIN" ? "/admin" : next.role === "SUPPLIER" ? "/dashboard" : "/account";
     return { status: "success", redirect } as T;
   }
-  if (route === "/products/home") return { products, categories: categories.map((category) => ({ ...category, products: products.filter((product) => product.categoryId === category.id).map((product) => ({ id: product.id })) })), approvedCount: products.length, supplierCount: suppliers.length, pendingCount: 2 } as T;
+  if (route === "/products/home") return { products, categories: categories.map((category) => ({ ...category, products: products.filter((product) => product.categoryId === category.id).map((product) => ({ id: product.id })) })), approvedCount: products.length, supplierCount: suppliers.length, pendingCount: 4 } as T;
   if (route === "/products") return productList(path) as T;
   if (route === "/suppliers") return { suppliers } as T;
   if (route.startsWith("/suppliers/")) { const supplier = supplierBySlug(route.split("/").pop()!); return supplier ? { supplier } as T : fail(404, "Supplier not found"); }
@@ -68,10 +69,10 @@ async function request<T>(method: string, rawPath: string, body?: unknown): Prom
   if (route.startsWith("/products/")) { const product = productBySlug(route.split("/").pop()!); return product ? { product, related: products.filter((item) => item.categoryId === product.categoryId && item.id !== product.id).slice(0, 4) } as T : fail(404, "Product not found"); }
   if (route === "/inquiries/buyer") return { inquiries: getInquiries() } as T;
   if (route === "/inquiries/supplier") return { inquiries: getInquiries() } as T;
-  if (route === "/inquiries" && method === "POST") { const inquiry: Inquiry = { id: `inquiry-${Date.now()}`, productId: data.productId, buyerId: user?.id ?? "guest", supplierId: data.supplierId, name: data.name || user?.name || "Visitor", email: data.email || user?.email || "", company: data.company || null, quantity: Number(data.quantity) || null, message: data.message || "", status: "NEW", createdAt: new Date().toISOString() }; setInquiries([inquiry, ...getInquiries()]); return { status: "success", message: "Inquiry sent" } as T; }
+  if (route === "/inquiries" && method === "POST") { const attachment = body instanceof FormData ? body.get("attachment") : null; const inquiry: Inquiry = { id: `quote-${Date.now()}`, productId: data.productId, buyerId: user?.id ?? "guest", supplierId: data.supplierId, name: data.name || user?.name || "Visitor", email: data.email || user?.email || "", company: data.company || null, quantity: Number(data.quantity) || null, message: data.message || "", partNumber: data.partNumber || null, attachmentName: attachment instanceof File && attachment.name ? attachment.name : null, status: "NEW", createdAt: new Date().toISOString() }; setInquiries([inquiry, ...getInquiries()]); return { status: "success", message: "Quote request received. A parts specialist will respond shortly." } as T; }
   if (route === "/dashboard/overview") return { metrics: { products: user?.supplierProfile?.user.products.length ?? 0, pending: 0, inquiries: getInquiries().length, views: 1234 }, products: user?.supplierProfile?.user.products ?? [], inquiries: getInquiries() } as T;
   if (route === "/dashboard/profile") return { profile: user?.supplierProfile ?? null } as T;
-  if (route === "/admin/overview") return { metrics: { products: products.length, pending: 2, suppliers: suppliers.length, inquiries: getInquiries().length }, recentProducts: products.slice(0, 6), activities: [] } as T;
+  if (route === "/admin/overview") { const timestamp = new Date().toISOString(); return { pendingCount: 4, approvedCount: products.length, supplierCount: suppliers.length, buyerCount: 12, pending: products.slice(0, 4), activity: [{ id: "activity-1", type: "QUOTE", message: "New quote request received from a fleet operator.", actorId: null, productId: null, createdAt: timestamp }, { id: "activity-2", type: "INVENTORY", message: "Inventory updated for K3V112DTP hydraulic pump.", actorId: null, productId: null, createdAt: timestamp }] } as T; }
   if (route === "/admin/reviews") return { products: products.slice(0, 4).map((product) => ({ ...product, status: "PENDING" })) } as T;
   if (route.startsWith("/admin/reviews/")) { const product = products.find((item) => item.id === route.split("/").pop()); return product ? { product: { ...product, status: "PENDING" } } as T : fail(404, "Review not found"); }
   if (route === "/admin/products") return { products } as T;

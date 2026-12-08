@@ -1,6 +1,6 @@
-# Meridian Trade Index
+# Northstar Industrial Parts & Supply
 
-A standalone React + Vite frontend for Meridian's B2B sourcing marketplace.
+Industrial replacement-parts supplier website built with React and Vite. The public site includes part-number search, equipment/manufacturer/availability filters, part dossiers, quote requests with attachments, and an operations-oriented admin workspace.
 
 ## Run locally
 
@@ -9,25 +9,10 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
+## Current data adapter
 
-## Frontend-only behavior
+This repository contains only a Vite frontend; no Express server, Prisma schema, or database was present to retain or extend. To keep the complete interaction flow usable, `src/utils/api.ts` is a browser-local API adapter with seeded industrial records in `src/utils/mockData.ts`. Quote requests, attachments metadata, session state, and quote lists persist in browser storage.
 
-The former Next.js, Express, Prisma, and database implementation has been removed. The marketplace catalogue is bundled as curated browser data, while the sourcing list, demo sign-in session, and inquiries use local browser storage. This keeps the design and key interactions available without a backend service.
+The routes and API-shaped calls are deliberately structured for a later Express/Prisma replacement. Connect those routes to the production service when its schema and credentials are available.
 
-For demo workspaces, sign in with any email containing `supplier` (supplier workspace) or `admin@meridian.trade` (admin workspace). All other emails open the buyer workspace.
-
-## Project structure
-
-```text
-src/
-  assets/       # static source assets
-  components/   # reusable UI
-  hooks/        # browser state providers
-  layouts/      # route shells
-  pages/        # route-level screens
-  styles/       # global CSS
-  utils/        # data, formatting, browser adapter
-  App.tsx       # routes
-  main.tsx      # React entry point
-```
+For the demo operations workspace, sign in as `admin@northstarparts.ca`. Any email containing `supplier` opens a supplier workspace; other addresses open a buyer account.

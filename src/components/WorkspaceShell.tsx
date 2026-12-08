@@ -33,22 +33,22 @@ export function WorkspaceShell({
       <aside className="workspace-rail">
         <Link to="/" className="workspace-brand">
           <Mark className="brand-mark" />
-          <span>MERIDIAN</span>
+          <span>NORTHSTAR</span>
         </Link>
         <div className="workspace-label">
-          <span>{tone === "admin" ? "Administration" : "Supplier studio"}</span>
+          <span>{tone === "admin" ? "Parts administration" : "Supplier workspace"}</span>
           <strong>{workspaceName}</strong>
           <small>{workspaceNote}</small>
         </div>
         <WorkspaceNav items={items} />
         <div className="workspace-rail-foot">
-          <Link to="/" className="text-link">Back to marketplace <ArrowUpRight className="icon-14" /></Link>
+          <Link to="/" className="text-link">Back to parts site <ArrowUpRight className="icon-14" /></Link>
         </div>
       </aside>
       <div className="workspace-body">
         <header className="workspace-top">
           <span className="workspace-top-label">
-            {tone === "admin" ? "Review workspace" : "Supplier workspace"}
+            {tone === "admin" ? "Operations workspace" : "Supplier workspace"}
           </span>
           <div className="workspace-user">
             <span className="avatar-mini">{initials(user?.name ?? "User")}</span>

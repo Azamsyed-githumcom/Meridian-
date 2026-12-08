@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "./Icons.js";
-import { formatPrice, parseJson } from "@/utils/utils.js";
+import { parseJson } from "@/utils/utils.js";
 import type { Product } from "@/utils/types.js";
 import { useCart } from "@/hooks/cart.js";
 
@@ -15,11 +15,6 @@ export function ProductCard({
 }) {
   const { add, items } = useCart();
   const images = parseJson<string[]>(product.images, []);
-  const supplierName =
-    product.supplier.supplierProfile?.companyName ??
-    product.supplier.company ??
-    "Independent supplier";
-
   return (
     <article className={`product-card product-card--${variant}`}>
       <Link to={`/products/${product.slug}`} className="product-card-image" aria-label={`View ${product.name}`}>
@@ -35,17 +30,17 @@ export function ProductCard({
       </Link>
       <div className="product-card-body">
         <div className="product-card-kicker">
-          <span>{product.category.name}</span>
-          <span>{supplierName}</span>
+          <span>{product.partNumber ?? product.category.name}</span>
+          <span className={`availability ${product.availability?.toLowerCase().replace("_", "-")}`}>{product.availability?.replace("_", " ") ?? "Available"}</span>
         </div>
         <h3><Link to={`/products/${product.slug}`}>{product.name}</Link></h3>
         <p>{product.summary}</p>
         <div className="product-card-foot">
-          <span>{formatPrice(product.price, product.currency ?? "USD")} <small>/ unit</small></span>
-          <span>MOQ {product.moq}</span>
+          <span>{product.equipmentBrand} <small>· {product.equipmentModel}</small></span>
+          <span>{product.partType}</span>
         </div>
         <button className="save-product" type="button" onClick={() => add(product)} disabled={items.some((item) => item.id === product.id)}>
-          {items.some((item) => item.id === product.id) ? "Saved to list" : "Save to sourcing list"}
+          {items.some((item) => item.id === product.id) ? "Added to quote list" : "Add to quote list"}
         </button>
       </div>
     </article>

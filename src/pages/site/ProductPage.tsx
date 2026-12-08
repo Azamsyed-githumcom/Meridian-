@@ -6,7 +6,7 @@ import { ProductGallery } from "../../components/ProductGallery.js";
 import { InquiryForm } from "../../components/InquiryForm.js";
 import { ProductCard } from "../../components/ProductCard.js";
 import { ArrowRight, ArrowUpRight } from "../../components/Icons.js";
-import { formatPrice, parseJson, type SpecItem } from "@/utils/utils.js";
+import { parseJson, type SpecItem } from "@/utils/utils.js";
 import type { Product } from "@/utils/types.js";
 
 type ProductData = { product: Product; related: Product[] };
@@ -36,7 +36,7 @@ export function ProductPage() {
         <h1>Listing not found.</h1>
         <p>This product may have been removed or is pending review.</p>
         <div className="state-actions">
-          <Link to="/marketplace" className="button-dark">Back to catalogue</Link>
+        <Link to="/products" className="button-industrial">Back to parts search</Link>
         </div>
       </div>
     );
@@ -65,9 +65,9 @@ export function ProductPage() {
   return (
     <div className="product-page">
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link to="/marketplace">Catalogue</Link>
+        <Link to="/products">Parts Search</Link>
         <span>/</span>
-        <Link to={`/marketplace?category=${product.category.slug}`}>{product.category.name}</Link>
+        <Link to={`/products?category=${product.category.slug}`}>{product.category.name}</Link>
         <span>/</span>
         <span aria-current="page">{product.name}</span>
       </nav>
@@ -77,14 +77,14 @@ export function ProductPage() {
 
         <div className="product-info">
           <div className="product-info-head">
-            <span className="section-number">Approved line / {product.category.name}</span>
+            <span className="section-number">{product.partNumber ?? "Replacement part"} / {product.category.name}</span>
             <h1>{product.name}</h1>
             <p className="product-summary">{product.summary}</p>
           </div>
-          <div className="product-price-strip">
-            <div><span>Unit price</span><strong>{formatPrice(product.price, product.currency)}</strong></div>
-            <div><span>Minimum order</span><strong>{product.moq} units</strong></div>
-            <div><span>Lead time</span><strong>{product.leadTime}</strong></div>
+          <div className="product-price-strip product-fitment-strip">
+            <div><span>Availability</span><strong>{product.availability?.replace("_", " ") ?? "On request"}</strong></div>
+            <div><span>Equipment</span><strong>{product.equipmentBrand ?? "Various"}</strong></div>
+            <div><span>Models</span><strong>{product.equipmentModel ?? "Confirm fitment"}</strong></div>
           </div>
           <div className="product-description">
             <h2>The detail</h2>
@@ -111,23 +111,23 @@ export function ProductPage() {
 
         <aside className="inquiry-panel">
           <div className="inquiry-panel-head">
-            <span className="section-number">Direct inquiry</span>
-            <h2>Request pricing, samples or production details.</h2>
+            <span className="section-number">Get a quote</span>
+            <h2>Confirm fitment, pricing and availability.</h2>
           </div>
           {user?.role === "BUYER" ? (
-            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} viewer={user} />
+            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} partNumber={product.partNumber} viewer={user} />
           ) : user ? (
             <div className="inquiry-gate">
               <p>Inquiries are available to registered buyers. You are signed in as a {user.role.toLowerCase()}.</p>
-              <Link to="/marketplace" className="text-link">Back to the catalogue <ArrowRight className="icon-16" /></Link>
+              <Link to="/products" className="text-link">Back to parts search <ArrowRight className="icon-16" /></Link>
             </div>
           ) : (
-            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} viewer={null} />
+            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} partNumber={product.partNumber} viewer={null} />
           )}
 
           <div className="inquiry-supplier product-assurance">
             <span className="assurance-dot" aria-hidden="true" />
-            <span><strong>Approved listing</strong><small>Product details and supplier information are reviewed before publication.</small></span>
+            <span><strong>Fitment support</strong><small>Send your serial number and our team will confirm the right part before you order.</small></span>
           </div>
         </aside>
       </section>
@@ -139,7 +139,7 @@ export function ProductPage() {
               <span className="section-number">Continue the search</span>
               <h2>Also in <em>{product.category.name}.</em></h2>
             </div>
-            <Link to={`/marketplace?category=${product.category.slug}`} className="text-link">See all <ArrowUpRight className="icon-16" /></Link>
+            <Link to={`/products?category=${product.category.slug}`} className="text-link">See all <ArrowUpRight className="icon-16" /></Link>
           </div>
           <div className="related-grid">
             {related.map((item, i) => <ProductCard key={item.id} product={item} index={i} />)}

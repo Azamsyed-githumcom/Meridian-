@@ -78,3 +78,82 @@ export function Mark({ className }: IconProps) {
     </svg>
   );
 }
+
+export function NorthstarMark({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M7 33V7l20 26V7" stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M31.5 5.5l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9-1.5-3.9L26 10.9l3.9-1.5 1.5-3.9Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function GlobeIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.3 3.8 8.5s-1.3 6.1-3.8 8.5C9.5 18.1 8.2 15.2 8.2 12S9.5 5.9 12 3.5Z" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+export function ChevronDown({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function GroundEngagingIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M5 8h13l3.5 11H8.5L5 8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M9 19v4M13.5 19v4M18 19v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function HydraulicIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect x="4" y="12" width="16" height="9" rx="2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M20 16.5h5M9 12v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="27" cy="16.5" r="2" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function UndercarriageIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect x="3.5" y="11" width="25" height="11" rx="5.5" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="10" cy="16.5" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="16" cy="16.5" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="22" cy="16.5" r="2.2" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function EngineIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M6 12h9v3h3.5l3.5 3.5V24H6V12Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M9 9v3M13 9v3M17 9v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="11" cy="18" r="1.6" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="17.5" cy="18" r="1.6" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+export function DumpTruckIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M4 11h10l3 7H4v-7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M18 14h4l4 4v3h-8v-7Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="10" cy="24" r="2.3" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="22" cy="24" r="2.3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12.3 24h7.4" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
