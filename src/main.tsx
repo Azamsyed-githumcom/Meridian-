@@ -7,6 +7,7 @@ import { App } from "./App.js";
 
 import "./styles/globals.css";
 import "./styles/northstar.css";
+import "./styles/home.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
