@@ -74,7 +74,7 @@ export function HeroCarousel({ items }: { items: HeroCarouselItem[] }) {
       className="hero-carousel"
       role="region"
       aria-roledescription="carousel"
-      aria-label="Featured products from the Meridian index"
+      aria-label="Featured products from the Northstar index"
       tabIndex={0}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

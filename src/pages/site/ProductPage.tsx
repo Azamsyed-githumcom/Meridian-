@@ -36,7 +36,7 @@ export function ProductPage() {
         <h1>Listing not found.</h1>
         <p>This product may have been removed or is pending review.</p>
         <div className="state-actions">
-        <Link to="/products" className="button-industrial">Back to parts search</Link>
+        <Link to="/products/all" className="button-industrial">Back to products</Link>
         </div>
       </div>
     );
@@ -65,9 +65,9 @@ export function ProductPage() {
   return (
     <div className="product-page">
       <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link to="/products">Parts Search</Link>
+        <Link to="/products/all">Products</Link>
         <span>/</span>
-        <Link to={`/products?category=${product.category.slug}`}>{product.category.name}</Link>
+        <Link to={`/products/category/${product.category.slug}`}>{product.category.name}</Link>
         <span>/</span>
         <span aria-current="page">{product.name}</span>
       </nav>
@@ -119,10 +119,15 @@ export function ProductPage() {
           ) : user ? (
             <div className="inquiry-gate">
               <p>Inquiries are available to registered buyers. You are signed in as a {user.role.toLowerCase()}.</p>
-              <Link to="/products" className="text-link">Back to parts search <ArrowRight className="icon-16" /></Link>
+              <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}`} className="button-industrial wide">Request a quote</Link>
+              <Link to="/products/all" className="text-link">Back to products <ArrowRight className="icon-16" /></Link>
             </div>
           ) : (
-            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} partNumber={product.partNumber} viewer={null} />
+            <div className="inquiry-gate">
+              <p>Request a quote and a parts specialist will confirm fitment, pricing and availability for you.</p>
+              <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}`} className="button-industrial wide">Request a quote <ArrowRight className="icon-16" /></Link>
+              <Link to={`/login?next=/products/${product.slug}`} className="text-link">Sign in to manage quotes</Link>
+            </div>
           )}
 
           <div className="inquiry-supplier product-assurance">
@@ -139,7 +144,7 @@ export function ProductPage() {
               <span className="section-number">Continue the search</span>
               <h2>Also in <em>{product.category.name}.</em></h2>
             </div>
-            <Link to={`/products?category=${product.category.slug}`} className="text-link">See all <ArrowUpRight className="icon-16" /></Link>
+            <Link to={`/products/category/${product.category.slug}`} className="text-link">See all <ArrowUpRight className="icon-16" /></Link>
           </div>
           <div className="related-grid">
             {related.map((item, i) => <ProductCard key={item.id} product={item} index={i} />)}

@@ -71,7 +71,7 @@ export function DashboardProfilePage() {
           <div className="side-card side-card-dark">
             <span className="section-number">Review badge</span>
             <h3>{profile?.verified ? "Verified studio" : "Verification pending"}</h3>
-            <p>{profile?.verified ? "Your studio has been checked by the Meridian team." : "Verification is managed by administrators after your profile is complete."}</p>
+            <p>{profile?.verified ? "Your studio has been checked by the Northstar team." : "Verification is managed by administrators after your profile is complete."}</p>
           </div>
         </aside>
       </div>

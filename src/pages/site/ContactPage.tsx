@@ -1,4 +1,101 @@
 import { useState } from "react";
-import { api } from "@/utils/api.js";
-import { ArrowRight } from "../../components/Icons.js";
-export function ContactPage() { const [message, setMessage] = useState(""); const [sent, setSent] = useState(false); const submit = async (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = new FormData(e.currentTarget); form.set("productId", "general-quote"); await api.postForm("/inquiries", form); setSent(true); e.currentTarget.reset(); }; return <div className="contact-industrial"><header><span className="industrial-eyebrow">Contact Northstar</span><h1>Get a <em>quote.</em></h1><p>Send a part number, equipment model, serial number or photos. A specialist will respond with availability and options.</p></header><div className="contact-grid"><form onSubmit={submit}>{sent && <div className="form-message success">Thanks — your request has been received.</div>}<div className="form-row"><label className="field"><span>Name</span><input name="name" required /></label><label className="field"><span>Work email</span><input name="email" type="email" required /></label></div><div className="form-row"><label className="field"><span>Phone</span><input name="phone" required /></label><label className="field"><span>Company</span><input name="company" /></label></div><label className="field"><span>Part number or equipment details</span><input name="partNumber" placeholder="e.g. K3V112DTP / CAT 320D" /></label><label className="field"><span>What can we help you find?</span><textarea name="message" rows={5} required placeholder="Tell us your machine model, serial number, quantity and delivery location." /></label><label className="field attachment-field"><span>Upload files (optional)</span><input name="attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" /><small>Photos, part lists and serial plate images accepted.</small></label><button className="button-industrial">Send quote request <ArrowRight className="icon-16" /></button></form><aside><h2>Talk to a parts specialist.</h2><a href="tel:18005550148">1 800 555 0148</a><a href="mailto:parts@northstarcomponents.ca">parts@northstarcomponents.ca</a><p>Monday–Friday<br />7:00 AM–6:00 PM MST</p><p>Edmonton, Alberta<br />Serving customers Canada-wide.</p></aside></div></div>; }
+import { Link } from "react-router-dom";
+import { PageHero, CtaBand } from "@/components/site/PageKit.js";
+import { api, ApiError } from "@/utils/api.js";
+import { ArrowRight, ClockIcon, MailIcon, MapPinIcon, PhoneIcon } from "@/components/Icons.js";
+import { companyInfo } from "@/utils/siteData.js";
+
+export function ContactPage() {
+  const [state, setState] = useState<{ status: "idle" | "success" | "error"; message?: string }>({ status: "idle" });
+  const [pending, setPending] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setPending(true);
+    setState({ status: "idle" });
+    const data = new FormData(form);
+    data.set("productId", "general-contact");
+    try {
+      await api.postForm("/inquiries", data);
+      setState({ status: "success", message: "Thanks — your message has been received. A specialist will get back to you shortly." });
+      form.reset();
+    } catch (err) {
+      setState({ status: "error", message: err instanceof ApiError ? err.message : "Something went wrong. Please try again or call our team." });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="pg-page">
+      <PageHero
+        eyebrow="Contact Northstar"
+        title={<>Let&apos;s start a <em>conversation.</em></>}
+        intro="Ask about a part, a supply program or a project. Send a message and a parts specialist will respond with a practical answer — usually the same business day."
+        crumbs={[{ label: "Contact" }]}
+      >
+        <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
+        <a href={companyInfo.phoneHref} className="ns-btn ns-btn--ghost ns-btn--lg">Call {companyInfo.phone}</a>
+      </PageHero>
+
+      <section className="pg-section">
+        <div className="ns-container">
+          <div className="pg-contact-grid">
+            <div>
+              <p className="ns-eyebrow"><span />Send a message</p>
+              <h2 className="ns-h2" style={{ marginBottom: 22 }}>How can we <em>help?</em></h2>
+              <form className="pg-form" onSubmit={submit}>
+                {state.message && (
+                  <div className={`pg-form__${state.status === "success" ? "success" : "error"}`} role="status">{state.message}</div>
+                )}
+                <div className="pg-row">
+                  <label className="pg-field"><span>Name</span><input name="name" autoComplete="name" required /></label>
+                  <label className="pg-field"><span>Email</span><input name="email" type="email" autoComplete="email" required /></label>
+                </div>
+                <div className="pg-row">
+                  <label className="pg-field"><span>Phone</span><input name="phone" type="tel" autoComplete="tel" /></label>
+                  <label className="pg-field"><span>Company</span><input name="company" autoComplete="organization" /></label>
+                </div>
+                <label className="pg-field"><span>Subject</span><input name="partNumber" placeholder="Part enquiry, supply program, general question…" /></label>
+                <label className="pg-field"><span>Message</span><textarea name="message" rows={5} required placeholder="Tell us what you need and the best way to reach you." /></label>
+                <button type="submit" className="pg-form__submit" disabled={pending} aria-busy={pending}>
+                  {pending ? "Sending…" : "Send message"} <ArrowRight className="icon-16" />
+                </button>
+                <p className="pg-form__note">For a part-specific request with photos and quantities, use the <Link to="/quote">quote form</Link>.</p>
+              </form>
+            </div>
+
+            <aside className="pg-contact-card">
+              <h2>Talk to a specialist</h2>
+              <p>Parts, fitment and availability support for crews across Canada.</p>
+              <a className="pg-contact-item" href={companyInfo.phoneHref}>
+                <PhoneIcon />
+                <span><strong>{companyInfo.phone}</strong><span>{companyInfo.hours}</span></span>
+              </a>
+              <a className="pg-contact-item" href={companyInfo.emailHref}>
+                <MailIcon />
+                <span><strong>{companyInfo.email}</strong><span>Quotes &amp; fitment help</span></span>
+              </a>
+              <div className="pg-contact-item">
+                <MapPinIcon />
+                <span><strong>{companyInfo.address}</strong><span>Canada-wide shipping</span></span>
+              </div>
+              <div className="pg-contact-item">
+                <ClockIcon />
+                <span><strong>Same-day quotes</strong><span>Request a callback</span></span>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <CtaBand
+        title={<>Need a part <em>quoted today?</em></>}
+        intro="Send your part number, machine model or a photo and we will confirm fitment and availability."
+        primary={{ to: "/quote", label: "Request a quote" }}
+        secondary={{ to: "/products/all", label: "Search products" }}
+      />
+    </div>
+  );
+}

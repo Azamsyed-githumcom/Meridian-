@@ -61,7 +61,7 @@ export function BuyerInquiriesPage() {
           <span>00</span>
           <h2>No inquiries yet.</h2>
           <p>When you contact a supplier from a product page, the conversation will appear here.</p>
-          <Link to="/marketplace" className="button-dark">Browse the catalogue</Link>
+          <Link to="/products/all" className="button-dark">Browse the catalogue</Link>
         </div>
       )}
     </div>

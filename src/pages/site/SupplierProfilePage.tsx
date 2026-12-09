@@ -100,7 +100,7 @@ export function SupplierProfilePage() {
             <span className="section-number">02 / Published work</span>
             <h2>Approved lines from <em>{supplier.companyName}.</em></h2>
           </div>
-          <Link to="/marketplace" className="text-link">Browse catalogue <ArrowRight className="icon-16" /></Link>
+          <Link to="/products/all" className="text-link">Browse catalogue <ArrowRight className="icon-16" /></Link>
         </div>
         {products.length ? (
           <div className="related-grid">

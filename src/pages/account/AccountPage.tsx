@@ -76,7 +76,7 @@ export function AccountPage() {
             <span className="section-number">Next step</span>
             <h3>Find something worth sourcing.</h3>
             <p>Browse the approved catalogue and contact suppliers directly.</p>
-            <Link to="/marketplace" className="button-light">Open catalogue <ArrowUpRight className="icon-16" /></Link>
+            <Link to="/products/all" className="button-light">Open catalogue <ArrowUpRight className="icon-16" /></Link>
           </div>
         </aside>
       </div>

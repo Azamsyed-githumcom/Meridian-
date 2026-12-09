@@ -38,7 +38,7 @@ export function SuppliersPage() {
       <header className="directory-hero">
         <span className="section-number">Supplier directory / Edition 01</span>
         <h1>The people<br /><em>behind the pieces.</em></h1>
-        <p>Studios, workshops and manufacturers whose products have passed the Meridian review standard.</p>
+        <p>Studios, workshops and manufacturers whose products have passed the Northstar review standard.</p>
         <div className="directory-count">{String(suppliers.length).padStart(2, "0")} supplier studios</div>
       </header>
 

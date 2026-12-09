@@ -63,7 +63,7 @@ export function AdminCategoriesPage() {
                   <small>{cat._count.products} products · /{cat.slug}</small>
                 </div>
                 <div className="category-admin-actions">
-                  <Link to={`/marketplace?category=${cat.slug}`} className="icon-button" aria-label={`View ${cat.name}`} target="_blank">
+                  <Link to={`/products/category/${cat.slug}`} className="icon-button" aria-label={`View ${cat.name}`} target="_blank">
                     <ArrowUpRight className="icon-16" />
                   </Link>
                   <button

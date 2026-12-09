@@ -1,10 +1,21 @@
 import { Link } from "react-router-dom";
-import { InfoPage } from "./InfoPage.js";
+import { companyInfo } from "@/utils/siteData.js";
 
-export const AboutPage = () => <InfoPage eyebrow="Our story" title={<>Sourcing with <em>intention.</em></>} intro="Meridian is a marketplace for the objects and makers we want to live with for longer." sections={[{ title: "A considered index", body: "We bring together independent studios with clear provenance, useful specifications and a point of view worth sharing." }, { title: "For people making places", body: "Whether furnishing one room or a whole project, we make discovering independent production more direct." }, { title: "A fairer connection", body: "We keep the path between buyer and maker short, clear and human." }]} />;
-export const FaqPage = () => <InfoPage eyebrow="FAQ" title={<>Questions, <em>answered.</em></>} intro="A few useful details before you place an order." sections={[{ title: "Where do you ship?", body: "Suppliers coordinate international delivery and lead times are shown on every product page." }, { title: "Can I order for a project?", body: "Yes. Create a trade account and contact a supplier with your specification, quantity and timeline." }, { title: "How are makers selected?", body: "Every supplier and product is reviewed for quality, clarity and production detail before publication." }]} />;
-export const PrivacyPage = () => <InfoPage eyebrow="Privacy" title={<>Your data, <em>handled clearly.</em></>} intro="This browser-only demonstration stores account, cart and inquiry data locally on your device." sections={[{ title: "What we store", body: "Essential browser storage is used to remember your sourcing list and demonstration session." }, { title: "Your choices", body: "Clear browser storage at any time to remove the locally stored demonstration data." }]} />;
-export const ShippingReturnsPage = () => <InfoPage eyebrow="Shipping & returns" title={<>Delivered with <em>care.</em></>} intro="Clear delivery expectations make considered purchases easier." sections={[{ title: "Shipping", body: "Dispatch timing is set by the maker and is shown on each product dossier." }, { title: "Returns", body: "You may request a return within 14 days for eligible unused items. Bespoke pieces may be excluded." }, { title: "Damaged deliveries", body: "Contact the supplier with photographs within 48 hours of delivery." }]} />;
-export const TermsPage = () => <InfoPage eyebrow="Terms" title={<>The useful <em>fine print.</em></>} intro="These terms explain how you may use the Meridian marketplace." sections={[{ title: "Using Meridian", body: "Use the service lawfully and provide accurate account and contact details." }, { title: "Product information", body: "Independent production and natural materials can create thoughtful variation." }]} />;
-export function ContactPage() { return <InfoPage eyebrow="Contact Meridian" title={<>Let&apos;s start a <em>conversation.</em></>} intro="Ask about an object, a trade account or a project brief. We read every message." sections={[{ title: "Visit or write", body: "34 Bishopsgate, London EC2N 4AJ. hello@meridian.trade. Monday–Friday, 09:00–17:00 GMT." }]} />; }
-export function CheckoutPage() { return <div className="catalogue-page"><header className="catalogue-hero"><div className="catalogue-title"><span className="section-number">Trade checkout</span><h1>Request <em>submitted.</em></h1><p>Meridian is a sourcing marketplace. Send an inquiry from a product dossier to discuss trade pricing, samples and delivery directly with the maker.</p><Link className="button-dark" to="/marketplace">Return to catalogue</Link></div></header></div>; }
+export function CheckoutPage() {
+  return (
+    <div className="pg-page">
+      <div className="ns-container pg-notfound">
+        <span className="ns-eyebrow"><span />Quote submitted</span>
+        <h1>Request <em>received.</em></h1>
+        <p>
+          Thanks — your request has been received. A parts specialist will review the details and reply with
+          availability, fitment notes and pricing. If you need to add anything, call {companyInfo.phone}.
+        </p>
+        <div className="pg-hero__actions">
+          <Link to="/products" className="ns-btn ns-btn--primary">Browse products</Link>
+          <Link to="/contact" className="ns-btn ns-btn--ghost">Contact us</Link>
+        </div>
+      </div>
+    </div>
+  );
+}

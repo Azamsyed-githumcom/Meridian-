@@ -21,7 +21,7 @@ export function ProductCard({
         {images[0] ? (
           <img src={images[0]} alt={product.name} loading={index < 4 ? "eager" : "lazy"} />
         ) : (
-          <span className="image-fallback">Meridian</span>
+          <span className="image-fallback">Northstar</span>
         )}
         <span className="product-index">{String(index + 1).padStart(2, "0")}</span>
         <span className="product-quick">

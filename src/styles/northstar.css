@@ -489,6 +489,12 @@
   z-index: 0;
 }
 
+.ns-hero__media picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .ns-hero__media img {
   width: 100%;
   height: 100%;
@@ -901,6 +907,120 @@
 @media (max-width: 640px) {
   :root {
     --ns-gutter: 20px;
+  }
+
+  /* Mobile hero: full-bleed portrait artwork with the transparent header and
+     the category strip sitting over it, matching the desktop overlay design. */
+  .ns-hero {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: hidden;
+  }
+
+  .ns-hero__media {
+    position: absolute;
+    inset: 0;
+    order: 0;
+    aspect-ratio: auto;
+  }
+
+  .ns-hero__media img {
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  /* Soft paper wash at the top keeps the headline legible over the artwork. */
+  .ns-hero__media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgba(244, 239, 233, 0.9) 0%,
+      rgba(244, 239, 233, 0.55) 26%,
+      rgba(244, 239, 233, 0) 52%
+    );
+    pointer-events: none;
+  }
+
+  .ns-hero__inner {
+    order: 1;
+    align-items: flex-start;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 96px var(--ns-gutter) 116px;
+  }
+
+  .ns-hero__content {
+    max-width: 100%;
+  }
+
+  .ns-hero__aside {
+    display: none;
+  }
+
+  .ns-hero__title {
+    font-size: clamp(2.1rem, 8.6vw, 3.1rem);
+  }
+
+  .ns-hero__desc {
+    max-width: 100%;
+    font-size: 0.95rem;
+  }
+
+  .ns-searchbar {
+    max-width: 100%;
+  }
+
+  /* Category bar overlays the lower edge of the image as on desktop. */
+  .ns-cats {
+    order: 0;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: auto;
+    background: rgba(19, 17, 15, 0.55);
+    border-top: 0;
+    border-bottom: 0;
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+    backdrop-filter: blur(14px) saturate(120%);
+  }
+
+  .ns-cats::before {
+    display: block;
+    left: 16px;
+    right: 16px;
+  }
+
+  .ns-cats__inner {
+    padding: 0 8px;
+  }
+
+  .ns-cat {
+    min-width: 172px;
+    padding: 14px 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .ns-cat:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .ns-cat__icon {
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .ns-cat--browse {
+    padding: 14px 6px 14px 18px;
+  }
+
+  .ns-cat--browse .ns-cat__label {
+    color: #fff;
   }
 
   .ns-header__inner {

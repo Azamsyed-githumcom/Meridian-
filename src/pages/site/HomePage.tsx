@@ -1,4 +1,4 @@
-﻿import { FormEvent, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { products } from "../../utils/mockData.js";
@@ -48,17 +48,17 @@ const IMG = {
 };
 
 const heroCategories = [
-  { label: "Ground Engaging Tools", href: "/products?category=ground-engaging", Icon: GroundEngagingIcon },
-  { label: "Hydraulic Components", href: "/products?category=hydraulics", Icon: HydraulicIcon },
-  { label: "Undercarriage Parts", href: "/products?category=undercarriage", Icon: UndercarriageIcon },
-  { label: "Engine Parts", href: "/products?category=engine", Icon: EngineIcon },
-  { label: "Dump Truck Parts", href: "/parts-search?q=Dump%20Truck", Icon: DumpTruckIcon },
+  { label: "Ground Engaging Tools", href: "/products/category/ground-engaging", Icon: GroundEngagingIcon },
+  { label: "Hydraulic Components", href: "/products/category/hydraulics", Icon: HydraulicIcon },
+  { label: "Undercarriage Parts", href: "/products/category/undercarriage", Icon: UndercarriageIcon },
+  { label: "Engine Parts", href: "/products/category/engine", Icon: EngineIcon },
+  { label: "Dump Truck Parts", href: "/products/all?q=Dump%20Truck", Icon: DumpTruckIcon },
 ];
 
 const productCategories = [
   {
     label: "Ground Engaging Tools",
-    href: "/products?category=ground-engaging",
+    href: "/products/category/ground-engaging",
     desc: "Bucket teeth, adapters, cutting edges and wear parts that stay productive in the ground.",
     img: IMG.groundEngaging,
     tags: ["Bucket teeth", "Adapters", "Cutting edges"],
@@ -66,7 +66,7 @@ const productCategories = [
   },
   {
     label: "Hydraulic Components",
-    href: "/products?category=hydraulics",
+    href: "/products/category/hydraulics",
     desc: "Pumps, motors, valves and cylinders built for demanding duty cycles.",
     img: IMG.hydraulics,
     tags: ["Pumps", "Motors", "Valves"],
@@ -74,7 +74,7 @@ const productCategories = [
   },
   {
     label: "Undercarriage Parts",
-    href: "/products?category=undercarriage",
+    href: "/products/category/undercarriage",
     desc: "Track chains, rollers, idlers and sprockets engineered to carry the load.",
     img: IMG.undercarriage,
     tags: ["Track chains", "Rollers", "Idlers"],
@@ -82,7 +82,7 @@ const productCategories = [
   },
   {
     label: "Engine Parts",
-    href: "/products?category=engine",
+    href: "/products/category/engine",
     desc: "Overhaul kits, fuel systems and turbochargers for off-highway fleets.",
     img: IMG.engine,
     tags: ["Overhaul kits", "Fuel systems", "Turbochargers"],
@@ -90,7 +90,7 @@ const productCategories = [
   },
   {
     label: "Dump Truck Parts",
-    href: "/parts-search?q=Dump%20Truck",
+    href: "/products/all?q=Dump%20Truck",
     desc: "Drivetrain, final drive and suspension components for haul fleets.",
     img: IMG.drivetrain,
     tags: ["Final drives", "Drivetrain", "Suspension"],
@@ -98,7 +98,7 @@ const productCategories = [
   },
   {
     label: "Attachments & Wear Parts",
-    href: "/products?category=ground-engaging",
+    href: "/products/category/ground-engaging",
     desc: "Buckets, rippers, couplers and consumables for every application.",
     img: IMG.cuttingEdge,
     tags: ["Buckets", "Rippers", "Couplers"],
@@ -208,14 +208,17 @@ export function HomePage() {
 
   const search = (event: FormEvent) => {
     event.preventDefault();
-    navigate(`/parts-search${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
+    navigate(`/products/all${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
   };
 
   return <div className="ns-home">
     {/* HERO — do not modify */}
     <section className="ns-hero">
       <div className="ns-hero__media" aria-hidden="true">
-        <img src="/images/northstar-hero-bg.png" alt="" />
+        <picture>
+          <source media="(max-width: 640px)" srcSet="/images/bg%20for%20mobile%20view.png" />
+          <img src="/images/northstar-hero-bg.png" alt="" />
+        </picture>
       </div>
 
       <div className="ns-hero__inner">
@@ -342,7 +345,7 @@ export function HomePage() {
                 </dl>
                 <div className="ns-prod__actions">
                   <Link to={`/products/${product.slug}`} className="ns-btn ns-btn--ghost">View part</Link>
-                  <Link to="/contact" className="ns-btn ns-btn--primary">Inquire <ArrowRight /></Link>
+                  <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}`} className="ns-btn ns-btn--primary">Inquire <ArrowRight /></Link>
                 </div>
               </div>
             </Reveal>
@@ -622,13 +625,13 @@ export function HomePage() {
             <h2 className="ns-h2">Field notes and<br /><em>practical guides.</em></h2>
           </Reveal>
           <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <Link to="/industry" className="ns-link">All insights <ArrowRight /></Link>
+            <Link to="/industries" className="ns-link">All insights <ArrowRight /></Link>
           </Reveal>
         </div>
 
         <div className="ns-news__grid">
           <Reveal variant="clip" className="ns-news__feature">
-            <Link to="/industry" className="ns-news__feature-link">
+            <Link to="/industries" className="ns-news__feature-link">
               <img src={news[0].img} alt={news[0].title} loading="lazy" />
               <span className="ns-news__feature-body">
                 <span className="ns-news__tag">{news[0].tag}</span>
@@ -642,7 +645,7 @@ export function HomePage() {
           <div className="ns-news__list">
             {news.slice(1).map((article, index) => (
               <Reveal key={article.title} variant="right" delay={index * 140} className="ns-news__item">
-                <Link to="/industry" className="ns-news__item-link">
+                <Link to="/industries" className="ns-news__item-link">
                   <img src={article.img} alt={article.title} loading="lazy" />
                   <span className="ns-news__item-body">
                     <span className="ns-news__tag">{article.tag}</span>
@@ -668,8 +671,8 @@ export function HomePage() {
           <h2 className="ns-cta__title">Find the right part.<br /><em>Keep the fleet moving.</em></h2>
         </Reveal>
         <Reveal variant="up" delay={160} className="ns-cta__actions">
-          <Link to="/contact" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-          <Link to="/parts-search" className="ns-btn ns-btn--outline-light ns-btn--lg">Search parts</Link>
+          <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
+          <Link to="/products/all" className="ns-btn ns-btn--outline-light ns-btn--lg">Search parts</Link>
           <a href="tel:18005550148" className="ns-cta__phone">
             <span>Or call a specialist</span>
             <strong>1 800 555 0148</strong>
