@@ -1075,6 +1075,10 @@
     padding: 5px 5px 5px 14px;
   }
 
+  .ns-searchbar input {
+    font-size: 0.9rem;
+  }
+
   .ns-searchbar button {
     height: 44px;
     padding: 0 16px;

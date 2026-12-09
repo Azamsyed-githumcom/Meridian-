@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { products } from "../../utils/mockData.js";
@@ -19,7 +19,6 @@ import {
   HydraulicIcon,
   MountainIcon,
   PickaxeIcon,
-  PlayIcon,
   QuoteIcon,
   SearchIcon,
   ShipIcon,
@@ -60,7 +59,7 @@ const productCategories = [
     label: "Ground Engaging Tools",
     href: "/products/category/ground-engaging",
     desc: "Bucket teeth, adapters, cutting edges and wear parts that stay productive in the ground.",
-    img: IMG.groundEngaging,
+    img: "/images/Ground%20Engaging%20Tools.jpeg",
     tags: ["Bucket teeth", "Adapters", "Cutting edges"],
     Icon: GroundEngagingIcon,
   },
@@ -68,7 +67,7 @@ const productCategories = [
     label: "Hydraulic Components",
     href: "/products/category/hydraulics",
     desc: "Pumps, motors, valves and cylinders built for demanding duty cycles.",
-    img: IMG.hydraulics,
+    img: "/images/Hydraulic%20Components.jpeg",
     tags: ["Pumps", "Motors", "Valves"],
     Icon: HydraulicIcon,
   },
@@ -76,7 +75,7 @@ const productCategories = [
     label: "Undercarriage Parts",
     href: "/products/category/undercarriage",
     desc: "Track chains, rollers, idlers and sprockets engineered to carry the load.",
-    img: IMG.undercarriage,
+    img: "/images/Undercarriage%20Parts.jpeg",
     tags: ["Track chains", "Rollers", "Idlers"],
     Icon: UndercarriageIcon,
   },
@@ -84,7 +83,7 @@ const productCategories = [
     label: "Engine Parts",
     href: "/products/category/engine",
     desc: "Overhaul kits, fuel systems and turbochargers for off-highway fleets.",
-    img: IMG.engine,
+    img: "/images/Engine%20Parts.jpeg",
     tags: ["Overhaul kits", "Fuel systems", "Turbochargers"],
     Icon: EngineIcon,
   },
@@ -92,7 +91,7 @@ const productCategories = [
     label: "Dump Truck Parts",
     href: "/products/all?q=Dump%20Truck",
     desc: "Drivetrain, final drive and suspension components for haul fleets.",
-    img: IMG.drivetrain,
+    img: "/images/Dump-Truck-Parts.png",
     tags: ["Final drives", "Drivetrain", "Suspension"],
     Icon: DumpTruckIcon,
   },
@@ -100,7 +99,7 @@ const productCategories = [
     label: "Attachments & Wear Parts",
     href: "/products/category/ground-engaging",
     desc: "Buckets, rippers, couplers and consumables for every application.",
-    img: IMG.cuttingEdge,
+    img: "/images/Attachments-Wear-Parts.jpeg",
     tags: ["Buckets", "Rippers", "Couplers"],
     Icon: CogIcon,
   },
@@ -151,16 +150,6 @@ const expertisePoints = [
 
 const globalRegions = ["North America", "South America", "Europe", "Middle East", "Asia-Pacific", "Africa"];
 
-const gallery = [
-  { img: IMG.undercarriage, caption: "Crawler excavator undercarriage", span: "tall" },
-  { img: IMG.hydraulics, caption: "Hydraulic main pump assembly", span: "" },
-  { img: IMG.groundEngaging, caption: "Bucket teeth & adapters", span: "" },
-  { img: IMG.engine, caption: "Engine overhaul components", span: "wide" },
-  { img: IMG.service, caption: "Field service tooling", span: "" },
-  { img: IMG.pump, caption: "Variable piston pump", span: "" },
-  { img: IMG.cuttingEdge, caption: "Bolt-on cutting edges", span: "wide" },
-];
-
 const news = [
   {
     tag: "Maintenance",
@@ -203,6 +192,15 @@ const availabilityLabel: Record<string, string> = {
 export function HomePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const [compactSearch, setCompactSearch] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const update = () => setCompactSearch(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const featured = products.filter((product) => product.featured).slice(0, 4);
 
@@ -234,7 +232,7 @@ export function HomePage() {
               id="ns-hero-search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by part number, brand or machine model..."
+              placeholder={compactSearch ? "Search parts, brands or machines" : "Search by part number, brand or machine model..."}
             />
             <button type="submit">Search <ArrowRight className="ns-searchbar__arrow" /></button>
           </form>
@@ -582,37 +580,6 @@ export function HomePage() {
             </g>
           </svg>
         </Reveal>
-      </div>
-    </section>
-
-    {/* 11 — PRODUCT GALLERY */}
-    <section className="ns-section ns-gallery" id="gallery">
-      <div className="ns-container">
-        <div className="ns-sec-head ns-sec-head--split">
-          <Reveal variant="up">
-            <p className="ns-eyebrow"><span />Product gallery</p>
-            <h2 className="ns-h2">Up close to<br /><em>the hardware.</em></h2>
-          </Reveal>
-          <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <p className="ns-lead">Machinery, components and replacement parts from the field and the floor.</p>
-            <Link to="/products" className="ns-link">Visit the gallery <ArrowRight /></Link>
-          </Reveal>
-        </div>
-
-        <div className="ns-gallery__grid">
-          {gallery.map((item, index) => (
-            <Reveal
-              key={item.caption}
-              variant={index % 3 === 0 ? "clip" : "zoom"}
-              delay={index * 70}
-              className={`ns-gallery__item ${item.span ? `ns-gallery__item--${item.span}` : ""}`}
-            >
-              <img src={item.img} alt={item.caption} loading="lazy" />
-              <span className="ns-gallery__cap">{item.caption}</span>
-              {index === 0 && <span className="ns-gallery__play"><PlayIcon /></span>}
-            </Reveal>
-          ))}
-        </div>
       </div>
     </section>
 
