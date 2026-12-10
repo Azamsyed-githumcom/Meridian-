@@ -1,43 +1,100 @@
-import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { api } from "@/utils/api.js";
-import { useAuth } from "@/hooks/auth.js";
-import { ProductGallery } from "../../components/ProductGallery.js";
-import { InquiryForm } from "../../components/InquiryForm.js";
-import { ProductCard } from "../../components/ProductCard.js";
-import { ArrowRight, ArrowUpRight } from "../../components/Icons.js";
-import { parseJson, type SpecItem } from "@/utils/utils.js";
+import { CategoryGallery, type GalleryEntry } from "@/components/CategoryGallery.js";
+import { ProductCard } from "@/components/ProductCard.js";
+import { QuantityStepper } from "@/components/QuantityStepper.js";
+import { Breadcrumbs, SectionHead } from "@/components/site/PageKit.js";
+import { ArrowRight, CartIcon, CheckIcon } from "@/components/Icons.js";
+import { formatPrice, parseJson, type SpecItem } from "@/utils/utils.js";
 import type { Product } from "@/utils/types.js";
+import { useCart } from "@/hooks/cart.js";
 
 type ProductData = { product: Product; related: Product[] };
 
+const availabilityLabel = (availability?: Product["availability"]) =>
+  availability === "IN_STOCK" ? "In stock" : availability === "LIMITED" ? "Limited stock" : "On request";
+
+const availabilityTone = (availability?: Product["availability"]) =>
+  availability === "IN_STOCK" ? "stock" : availability === "LIMITED" ? "limited" : "request";
+
+const productImages = (product: Product) => parseJson<string[]>(product.images, []);
+
+/** Builds exactly four gallery entries drawn only from the selected product's category. */
+function buildGalleryEntries(product: Product, related: Product[]): GalleryEntry[] {
+  const pool: Product[] = [];
+  const seen = new Set<string>();
+
+  for (const item of [product, ...related]) {
+    if (!item || item.category?.id !== product.category?.id || seen.has(item.id)) continue;
+    seen.add(item.id);
+    pool.push(item);
+  }
+
+  const entries: GalleryEntry[] = [];
+  const push = (item: Product, image: string, depth: number) => {
+    if (entries.length >= 4) return;
+    entries.push({ product: item, image, key: `${item.id}-${depth}` });
+  };
+
+  pool.forEach((item) => {
+    const image = productImages(item)[0];
+    if (image) push(item, image, 0);
+  });
+
+  for (let depth = 1; depth < 4 && entries.length < 4; depth += 1) {
+    pool.forEach((item) => {
+      const image = productImages(item)[depth];
+      if (image) push(item, image, depth);
+    });
+  }
+
+  return entries;
+}
+
 export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { add } = useCart();
   const [data, setData] = useState<ProductData | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [quantity, setQuantity] = useState(1);
+  const [added, setAdded] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const galleryEntries = useMemo(
+    () => (data ? buildGalleryEntries(data.product, data.related) : []),
+    [data],
+  );
 
   useEffect(() => {
     if (!slug) return;
     setData(null);
     setNotFound(false);
     api.get<ProductData>(`/products/${slug}`)
-      .then(setData)
+      .then((next) => {
+        setActiveIndex(0);
+        setAdded(false);
+        setQuantity(1);
+        setData(next);
+      })
       .catch((err) => {
         if (err?.status === 404) setNotFound(true);
       });
   }, [slug]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    setQuantity(1);
+    setAdded(false);
+    setActiveIndex(0);
+  }, [slug]);
+
   if (notFound) {
     return (
-      <div className="state-page">
-        <span className="section-number">404 / Not found</span>
-        <h1>Listing not found.</h1>
-        <p>This product may have been removed or is pending review.</p>
-        <div className="state-actions">
-        <Link to="/products/all" className="button-industrial">Back to products</Link>
-        </div>
+      <div className="ns-container pg-notfound">
+        <span className="ns-eyebrow"><span />404</span>
+        <h1>Product not <em>found.</em></h1>
+        <p>This product may have been removed or is pending review. Browse the catalogue to find an alternative.</p>
+        <Link to="/products" className="ns-btn ns-btn--primary">Browse categories <ArrowRight /></Link>
       </div>
     );
   }
@@ -47,7 +104,7 @@ export function ProductPage() {
       <div className="route-loading">
         <div className="loading-bar-top" />
         <div className="loading-hero">
-          <div className="loading-block" style={{ flex: 1, margin: "40px 4vw 40px 4vw" }} />
+          <div className="loading-block" style={{ flex: 1, margin: "40px 4vw" }} />
           <div className="loading-lines" style={{ padding: "40px 4vw 40px 0" }}>
             <div className="loading-line title" />
             <div className="loading-line medium" />
@@ -58,99 +115,162 @@ export function ProductPage() {
     );
   }
 
-  const { product, related } = data;
-  const images = parseJson<string[]>(product.images, []);
+  const { product: initialProduct, related } = data;
+  const activeEntry = galleryEntries[activeIndex] ?? galleryEntries[0];
+  const product = activeEntry?.product ?? initialProduct;
   const specs = parseJson<SpecItem[]>(product.specifications, []);
+  const categoryHref = `/products/category/${product.category.slug}`;
+  const quoteHref = `/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}&machine=${encodeURIComponent(product.equipmentModel ?? "")}`;
+  const hasPrice = product.price > 0;
+
+  const categoryPool = [initialProduct, ...related].filter(
+    (item, index, list) =>
+      item.category.id === initialProduct.category.id &&
+      list.findIndex((entry) => entry.id === item.id) === index,
+  );
+  const activeRelated = categoryPool.filter((item) => item.id !== product.id).slice(0, 4);
+
+  const selectProduct = (index: number) => {
+    setActiveIndex(index);
+    setAdded(false);
+    setQuantity(1);
+  };
 
   return (
-    <div className="product-page">
-      <nav className="breadcrumb" aria-label="Breadcrumb">
-        <Link to="/products/all">Products</Link>
-        <span>/</span>
-        <Link to={`/products/category/${product.category.slug}`}>{product.category.name}</Link>
-        <span>/</span>
-        <span aria-current="page">{product.name}</span>
-      </nav>
-
-      <section className="product-hero">
-        <ProductGallery images={images} name={product.name} />
-
-        <div className="product-info">
-          <div className="product-info-head">
-            <span className="section-number">{product.partNumber ?? "Replacement part"} / {product.category.name}</span>
-            <h1>{product.name}</h1>
-            <p className="product-summary">{product.summary}</p>
-          </div>
-          <div className="product-price-strip product-fitment-strip">
-            <div><span>Availability</span><strong>{product.availability?.replace("_", " ") ?? "On request"}</strong></div>
-            <div><span>Equipment</span><strong>{product.equipmentBrand ?? "Various"}</strong></div>
-            <div><span>Models</span><strong>{product.equipmentModel ?? "Confirm fitment"}</strong></div>
-          </div>
-          <div className="product-description">
-            <h2>The detail</h2>
-            <p>{product.description}</p>
-          </div>
-          {specs.length > 0 && (
-            <div className="product-specs">
-              <h2>Specifications</h2>
-              <dl>
-                {specs.map((spec, i) => (
-                  <div key={`${spec.label}-${i}`}>
-                    <dt>{spec.label}</dt>
-                    <dd>{spec.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
-          <div className="product-origin">
-            <span>Origin</span>
-            <strong>{product.origin ?? "Not specified"}</strong>
-          </div>
+    <div className="pg-page pd-page">
+      <div className="ns-container">
+        <div className="pd-crumbs">
+          <Breadcrumbs
+            items={[
+              { label: "Products", to: "/products" },
+              { label: product.category.name, to: categoryHref },
+              { label: product.name },
+            ]}
+          />
         </div>
 
-        <aside className="inquiry-panel">
-          <div className="inquiry-panel-head">
-            <span className="section-number">Get a quote</span>
-            <h2>Confirm fitment, pricing and availability.</h2>
+        <section className="pd-main">
+          <div className="pd-gallery">
+            <CategoryGallery
+              entries={galleryEntries}
+              activeIndex={activeIndex}
+              onSelect={selectProduct}
+              categoryName={product.category.name}
+            />
           </div>
-          {user?.role === "BUYER" ? (
-            <InquiryForm productId={product.id} productSlug={product.slug} productName={product.name} partNumber={product.partNumber} viewer={user} />
-          ) : user ? (
-            <div className="inquiry-gate">
-              <p>Inquiries are available to registered buyers. You are signed in as a {user.role.toLowerCase()}.</p>
-              <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}`} className="button-industrial wide">Request a quote</Link>
-              <Link to="/products/all" className="text-link">Back to products <ArrowRight className="icon-16" /></Link>
-            </div>
-          ) : (
-            <div className="inquiry-gate">
-              <p>Request a quote and a parts specialist will confirm fitment, pricing and availability for you.</p>
-              <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}`} className="button-industrial wide">Request a quote <ArrowRight className="icon-16" /></Link>
-              <Link to={`/login?next=/products/${product.slug}`} className="text-link">Sign in to manage quotes</Link>
-            </div>
-          )}
 
-          <div className="inquiry-supplier product-assurance">
-            <span className="assurance-dot" aria-hidden="true" />
-            <span><strong>Fitment support</strong><small>Send your serial number and our team will confirm the right part before you order.</small></span>
-          </div>
-        </aside>
-      </section>
+          <div className="pd-info">
+            <p className="ns-eyebrow"><span />{product.category.name}</p>
+            <h1 className="pd-title">{product.name}</h1>
+            <p className="pd-summary">{product.summary}</p>
 
-      {related.length > 0 && (
-        <section className="related-section">
-          <div className="related-heading">
-            <div>
-              <span className="section-number">Continue the search</span>
-              <h2>Also in <em>{product.category.name}.</em></h2>
+            <div className="pd-badges">
+              <span className={`pd-chip pd-chip--${availabilityTone(product.availability)}`}>
+                {availabilityLabel(product.availability)}
+              </span>
+              {product.partNumber && <span className="pd-chip">Part no. {product.partNumber}</span>}
+              {product.manufacturer && <span className="pd-chip">{product.manufacturer}</span>}
+              {product.partType && <span className="pd-chip">{product.partType}</span>}
             </div>
-            <Link to={`/products/category/${product.category.slug}`} className="text-link">See all <ArrowUpRight className="icon-16" /></Link>
-          </div>
-          <div className="related-grid">
-            {related.map((item, i) => <ProductCard key={item.id} product={item} index={i} />)}
+
+            <div className="pd-price-row">
+              <div>
+                <span>Price</span>
+                <strong>{hasPrice ? formatPrice(product.price, product.currency) : "Price on request"}</strong>
+                <small>{hasPrice ? "Excludes freight" : "Confirmed by a specialist"}</small>
+              </div>
+              <div>
+                <span>Availability</span>
+                <strong>{availabilityLabel(product.availability)}</strong>
+                <small>{product.leadTime}</small>
+              </div>
+              <div>
+                <span>Min. order</span>
+                <strong>{product.moq}</strong>
+                <small>Units</small>
+              </div>
+            </div>
+
+            <div className="pd-buy">
+              <div className="pd-buy__qty">
+                <span>Quantity</span>
+                <QuantityStepper value={quantity} onChange={setQuantity} />
+              </div>
+              <button
+                type="button"
+                className="ns-btn ns-btn--primary ns-btn--lg"
+                onClick={() => { add(product, quantity); setAdded(true); }}
+              >
+                <CartIcon /> Add to Cart
+              </button>
+              {added && (
+                <Link to="/cart" className="pd-buy__added">
+                  <CheckIcon /> Added — view cart
+                </Link>
+              )}
+            </div>
+
+            <div className="pd-secondary">
+              <Link to={quoteHref} className="ns-btn ns-btn--ghost">Request a Quote <ArrowRight /></Link>
+              <Link to={categoryHref} className="ns-btn ns-btn--ghost">Explore All Products</Link>
+            </div>
+
+            <div className="pd-description">
+              <h2>Overview</h2>
+              <p>{product.description}</p>
+            </div>
           </div>
         </section>
-      )}
+
+        <section className="pd-details" id="specifications">
+          <div className="pd-block">
+            <h2>Technical specifications</h2>
+            <dl className="pd-spec-list">
+              {specs.map((spec, index) => (
+                <div key={`${spec.label}-${index}`}>
+                  <dt>{spec.label}</dt>
+                  <dd>{spec.value}</dd>
+                </div>
+              ))}
+              {product.origin && (
+                <div>
+                  <dt>Origin</dt>
+                  <dd>{product.origin}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          <aside className="pd-block pd-fitment-card">
+            <h2>Compatibility &amp; fitment</h2>
+            <dl className="pd-fitment-list">
+              <div><dt>Equipment brand</dt><dd>{product.equipmentBrand ?? "Various"}</dd></div>
+              <div><dt>Model compatibility</dt><dd>{product.equipmentModel ?? "Confirm with a specialist"}</dd></div>
+              <div><dt>Part type</dt><dd>{product.partType ?? "Replacement part"}</dd></div>
+              <div><dt>Part number</dt><dd>{product.partNumber ?? "On request"}</dd></div>
+            </dl>
+            <p className="pd-fitment-note">
+              Send your machine serial number and our parts specialists will confirm fitment before dispatch.
+            </p>
+            <Link to={quoteHref} className="ns-btn ns-btn--dark">Confirm fitment <ArrowRight /></Link>
+          </aside>
+        </section>
+
+        {activeRelated.length > 0 && (
+          <section className="pd-related">
+            <SectionHead
+              eyebrow="Related parts"
+              title={<>Also in <em>{product.category.name}</em></>}
+              link={{ to: categoryHref, label: "See all" }}
+            />
+            <div className="pg-product-grid">
+              {activeRelated.map((item, index) => (
+                <ProductCard key={item.id} product={item} index={index} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

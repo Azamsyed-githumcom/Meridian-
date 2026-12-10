@@ -61,7 +61,7 @@ export function IndustriesPage() {
             </div>
             <div className="pg-split__media">
               <img
-                src="https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=1200&q=80"
+                src="https://images.pexels.com/photos/29300854/pexels-photo-29300854.jpeg?auto=compress&cs=tinysrgb&w=1200"
                 alt="Ground engaging tools in the field"
                 loading="lazy"
               />

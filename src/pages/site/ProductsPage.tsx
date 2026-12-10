@@ -1,5 +1,4 @@
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { ProductCard } from "@/components/ProductCard.js";
 import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
 import { ArrowRight, ArrowUpRight, SearchIcon } from "@/components/Icons.js";
 import { products } from "@/utils/mockData.js";
@@ -17,38 +16,40 @@ export function ProductsPage() {
     return <Navigate to={`/products/all?q=${encodeURIComponent(legacyQuery)}`} replace />;
   }
 
-  const featured = products.filter((product) => product.featured).slice(0, 3);
+  const countByCategory = (slug: string) =>
+    products.filter((product) => product.category.slug === slug).length;
 
   return (
     <div className="pg-page">
       <PageHero
+        centered
         eyebrow="Products"
-        title={<>Parts for the <em>whole machine.</em></>}
-        intro="From the cutting edge to the final drive, browse replacement parts by category. Every part is supplied with fitment support and a specialist available to confirm compatibility."
+        title={<>Parts that keep <em>heavy equipment moving.</em></>}
+        intro="A specialist catalogue of ground engaging tools, hydraulics, undercarriage, engine, drivetrain and service parts — each matched to your machine and confirmed before it ships."
         crumbs={[{ label: "Products" }]}
       >
-        <Link to="/products/all" className="ns-btn ns-btn--primary ns-btn--lg">
-          Search all products <ArrowRight />
-        </Link>
+        <a href="#catalogue" className="ns-btn ns-btn--primary ns-btn--lg">
+          Explore Parts Catalogue <ArrowRight />
+        </a>
         <Link to="/quote" className="ns-btn ns-btn--ghost ns-btn--lg">
-          Request a quote
+          Request a Quote
         </Link>
       </PageHero>
 
-      <section className="pg-section">
+      <section id="catalogue" className="pg-section pg-anchor">
         <div className="ns-container">
           <SectionHead
             eyebrow="Shop by category"
             title={<>Every system, <em>covered.</em></>}
-            intro="Six core categories covering hydraulics, undercarriage, ground engaging tools, engines, drivetrain and service parts."
-            link={{ to: "/products/all", label: "Browse the full catalogue" }}
+            intro={`${productCategories.length} core categories spanning hydraulics, undercarriage, ground engaging tools, engines, drivetrain and service parts.`}
           />
 
           <div className="pg-grid pg-grid--3">
             {productCategories.map((category) => (
-              <article className="pg-card" key={category.slug}>
+              <article className="pg-card pg-card--category" key={category.slug}>
                 <Link to={`/products/category/${category.slug}`} className="pg-card__media" aria-label={category.name}>
                   <img src={category.image} alt={category.name} loading="lazy" />
+                  <span className="pg-card__count">{countByCategory(category.slug)} parts</span>
                 </Link>
                 <div className="pg-card__body">
                   <span className="pg-card__icon"><category.icon /></span>
@@ -60,7 +61,7 @@ export function ProductsPage() {
                     {category.tags.map((tag) => <span key={tag}>{tag}</span>)}
                   </div>
                   <Link to={`/products/category/${category.slug}`} className="pg-card__link">
-                    Explore category <ArrowUpRight />
+                    Browse {category.name} <ArrowUpRight />
                   </Link>
                 </div>
               </article>
@@ -70,22 +71,6 @@ export function ProductsPage() {
       </section>
 
       <section className="pg-section pg-section--tint">
-        <div className="ns-container">
-          <SectionHead
-            eyebrow="Featured parts"
-            title={<>In stock and <em>ready to ship.</em></>}
-            intro="A snapshot of popular replacement parts. Send a part number and a specialist will confirm fitment and availability."
-            link={{ to: "/products/all", label: "View all parts" }}
-          />
-          <div className="pg-product-grid">
-            {featured.map((product, index) => (
-              <ProductCard key={product.id} product={product} index={index} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="pg-section">
         <div className="ns-container">
           <div className="pg-split">
             <div>
@@ -100,17 +85,30 @@ export function ProductsPage() {
                 <li><SearchIcon /> Fitment verification before dispatch</li>
                 <li><SearchIcon /> Hard-to-find and legacy equipment sourcing</li>
               </ul>
-              <div className="pg-hero__actions">
-                <Link to="/quote" className="ns-btn ns-btn--dark">Request a quote <ArrowRight /></Link>
-                <Link to="/contact" className="ns-btn ns-btn--ghost">Talk to a specialist</Link>
-              </div>
             </div>
-            <div className="pg-split__media">
-              <img
-                src="https://images.unsplash.com/photo-1581092795360-fd1ca04f0952?auto=format&fit=crop&w=1200&q=80"
-                alt="Hydraulic component detail"
-                loading="lazy"
-              />
+            <div className="pg-support-card">
+              <p className="ns-eyebrow ns-eyebrow--light"><span />Start here</p>
+              <h3>Three ways to order.</h3>
+              <ul className="pg-support-card__links">
+                <li>
+                  <Link to="/products/all">
+                    <span>Search the full catalogue</span>
+                    <ArrowRight />
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/quote">
+                    <span>Request a quote</span>
+                    <ArrowRight />
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contact">
+                    <span>Talk to a specialist</span>
+                    <ArrowRight />
+                  </Link>
+                </li>
+              </ul>
             </div>
           </div>
         </div>

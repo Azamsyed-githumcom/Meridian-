@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { products } from "../../utils/mockData.js";
+import { companyStats, productCategories } from "../../utils/siteData.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -9,14 +10,10 @@ import {
   CheckIcon,
   CogIcon,
   CompassIcon,
-  DumpTruckIcon,
-  EngineIcon,
   ExcavatorIcon,
   FactoryIcon,
-  GroundEngagingIcon,
   HeadsetIcon,
   HelmetIcon,
-  HydraulicIcon,
   MountainIcon,
   PickaxeIcon,
   QuoteIcon,
@@ -27,91 +24,23 @@ import {
   TagIcon,
   TractorIcon,
   TruckIcon,
-  UndercarriageIcon,
   WrenchIcon,
 } from "../../components/Icons.js";
 
-const u = (id: string, w = 1400) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
+const u = (id: number, w = 1400) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
 
 const IMG = {
-  hydraulics: u("photo-1565008576549-57569a49371d"),
-  undercarriage: u("photo-1504307651254-35680f356dfd"),
-  groundEngaging: u("photo-1504917595217-d4dc5ebe6122"),
-  engine: u("photo-1581092160607-ee22731b68b4"),
-  drivetrain: u("photo-1519003722824-194d4455a60c"),
-  service: u("photo-1586864387967-d02ef85d93e8"),
-  pump: u("photo-1581092795360-fd1ca04f0952"),
-  roller: u("photo-1575936123452-b67c3203c357"),
-  cuttingEdge: u("photo-1531058020387-3be344556be6"),
-  injector: u("photo-1496247749665-49cf5b1022e9"),
+  hydraulics: u(36532643),
+  undercarriage: u(31543919),
+  groundEngaging: u(29300854),
+  engine: u(36463697),
+  drivetrain: u(39300771),
+  service: u(26861428),
+  pump: u(36237165),
+  roller: u(34100276),
+  cuttingEdge: u(35332792),
+  injector: u(10733800),
 };
-
-const heroCategories = [
-  { label: "Ground Engaging Tools", href: "/products/category/ground-engaging", Icon: GroundEngagingIcon },
-  { label: "Hydraulic Components", href: "/products/category/hydraulics", Icon: HydraulicIcon },
-  { label: "Undercarriage Parts", href: "/products/category/undercarriage", Icon: UndercarriageIcon },
-  { label: "Engine Parts", href: "/products/category/engine", Icon: EngineIcon },
-  { label: "Dump Truck Parts", href: "/products/all?q=Dump%20Truck", Icon: DumpTruckIcon },
-];
-
-const productCategories = [
-  {
-    label: "Ground Engaging Tools",
-    href: "/products/category/ground-engaging",
-    desc: "Bucket teeth, adapters, cutting edges and wear parts that stay productive in the ground.",
-    img: "/images/Ground%20Engaging%20Tools.jpeg",
-    tags: ["Bucket teeth", "Adapters", "Cutting edges"],
-    Icon: GroundEngagingIcon,
-  },
-  {
-    label: "Hydraulic Components",
-    href: "/products/category/hydraulics",
-    desc: "Pumps, motors, valves and cylinders built for demanding duty cycles.",
-    img: "/images/Hydraulic%20Components.jpeg",
-    tags: ["Pumps", "Motors", "Valves"],
-    Icon: HydraulicIcon,
-  },
-  {
-    label: "Undercarriage Parts",
-    href: "/products/category/undercarriage",
-    desc: "Track chains, rollers, idlers and sprockets engineered to carry the load.",
-    img: "/images/Undercarriage%20Parts.jpeg",
-    tags: ["Track chains", "Rollers", "Idlers"],
-    Icon: UndercarriageIcon,
-  },
-  {
-    label: "Engine Parts",
-    href: "/products/category/engine",
-    desc: "Overhaul kits, fuel systems and turbochargers for off-highway fleets.",
-    img: "/images/Engine%20Parts.jpeg",
-    tags: ["Overhaul kits", "Fuel systems", "Turbochargers"],
-    Icon: EngineIcon,
-  },
-  {
-    label: "Dump Truck Parts",
-    href: "/products/all?q=Dump%20Truck",
-    desc: "Drivetrain, final drive and suspension components for haul fleets.",
-    img: "/images/Dump-Truck-Parts.png",
-    tags: ["Final drives", "Drivetrain", "Suspension"],
-    Icon: DumpTruckIcon,
-  },
-  {
-    label: "Attachments & Wear Parts",
-    href: "/products/category/ground-engaging",
-    desc: "Buckets, rippers, couplers and consumables for every application.",
-    img: "/images/Attachments-Wear-Parts.jpeg",
-    tags: ["Buckets", "Rippers", "Couplers"],
-    Icon: CogIcon,
-  },
-];
-
-// Editable: replace these with verified company figures before publishing.
-const companyStats = [
-  { value: 23, suffix: "+", label: "Years of experience" },
-  { value: 100, suffix: "+", label: "Product categories" },
-  { value: 1000, suffix: "+", label: "Parts available" },
-  { value: 50, suffix: "+", label: "Global markets" },
-];
 
 const reasons = [
   { title: "Quality assurance", desc: "Every part is checked against OEM fitment and durability standards before it ships.", Icon: ShieldCheck },
@@ -245,10 +174,10 @@ export function HomePage() {
 
       <nav className="ns-cats" aria-label="Parts categories">
         <div className="ns-cats__inner">
-          {heroCategories.map(({ label, href, Icon }) => (
-            <Link key={label} to={href} className="ns-cat">
-              <span className="ns-cat__icon"><Icon /></span>
-              <span className="ns-cat__label">{label}</span>
+          {productCategories.slice(0, 5).map((category) => (
+            <Link key={category.slug} to={`/products/category/${category.slug}`} className="ns-cat">
+              <span className="ns-cat__icon"><category.icon /></span>
+              <span className="ns-cat__label">{category.name}</span>
             </Link>
           ))}
           <Link to="/products" className="ns-cat ns-cat--browse">
@@ -276,19 +205,19 @@ export function HomePage() {
         <div className="ns-cat-grid">
           {productCategories.map((category, index) => (
             <Reveal
-              key={category.label}
+              key={category.slug}
               variant="clip"
               delay={index * 90}
               className={`ns-cat-card ${index === 0 ? "ns-cat-card--feature" : ""}`}
             >
-              <Link to={category.href} className="ns-cat-card__link">
-                <img src={category.img} alt={category.label} loading="lazy" />
+              <Link to={`/products/category/${category.slug}`} className="ns-cat-card__link">
+                <img src={category.image} alt={category.name} loading="lazy" />
                 <span className="ns-cat-card__shade" />
                 <span className="ns-cat-card__index">0{index + 1}</span>
                 <span className="ns-cat-card__body">
-                  <span className="ns-cat-card__icon"><category.Icon /></span>
-                  <span className="ns-cat-card__title">{category.label}</span>
-                  <span className="ns-cat-card__desc">{category.desc}</span>
+                  <span className="ns-cat-card__icon"><category.icon /></span>
+                  <span className="ns-cat-card__title">{category.name}</span>
+                  <span className="ns-cat-card__desc">{category.description}</span>
                   <span className="ns-cat-card__tags">
                     {category.tags.map((tag) => <span key={tag}>{tag}</span>)}
                   </span>

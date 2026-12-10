@@ -193,6 +193,16 @@
   clip-path: inset(0 0 0 0);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .ns-reveal {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    clip-path: none;
+    transition: none;
+  }
+}
+
 /* ---- Section heading ---------------------------------------------------- */
 .ns-sec-head--split {
   display: flex;

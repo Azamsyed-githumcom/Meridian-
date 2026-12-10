@@ -47,7 +47,7 @@ export function ServicesPage() {
           <div className="pg-split">
             <div className="pg-split__media">
               <img
-                src="https://images.unsplash.com/photo-1586864387967-d02ef85d93e8?auto=format&fit=crop&w=1200&q=80"
+                src="https://images.pexels.com/photos/26861428/pexels-photo-26861428.jpeg?auto=compress&cs=tinysrgb&w=1200"
                 alt="Field service and maintenance"
                 loading="lazy"
               />

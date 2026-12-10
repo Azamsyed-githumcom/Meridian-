@@ -37,7 +37,7 @@ export function AdminCategoriesPage() {
     <div className="workspace-page">
       <header className="workspace-hero compact">
         <div>
-          <span className="section-number">Taxonomy / {String(categories?.length ?? 0).padStart(2, "0")} disciplines</span>
+          <span className="section-number">Taxonomy / {String(categories?.length ?? 0).padStart(2, "0")} categories</span>
           <h1>Category <em>index.</em></h1>
           <p>Categories shape how buyers navigate the catalogue and how suppliers file submissions.</p>
         </div>
@@ -47,7 +47,7 @@ export function AdminCategoriesPage() {
 
       <div className="profile-editor-layout">
         <div className="workspace-block">
-          <div className="block-heading"><span>Current disciplines</span><h2>The catalogue taxonomy.</h2></div>
+          <div className="block-heading"><span>Current categories</span><h2>The catalogue taxonomy.</h2></div>
           <div className="category-admin-list">
             {!categories ? (
               <div className="loading-line medium" style={{ marginTop: 20 }} />
@@ -81,7 +81,7 @@ export function AdminCategoriesPage() {
         </div>
         <aside className="workspace-aside">
           <div className="side-card">
-            <span className="section-number">Add a discipline</span>
+            <span className="section-number">Add a category</span>
             <h3>Extend the index.</h3>
             <CategoryForm onCreated={load} />
           </div>

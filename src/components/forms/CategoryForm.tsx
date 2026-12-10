@@ -29,8 +29,8 @@ export function CategoryForm({ onCreated }: { onCreated?: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="stack-form">
       {state.message && <div className={`form-message ${state.status}`} role="status">{state.message}</div>}
-      <label className="field"><span>Category name</span><input name="name" placeholder="e.g. Ceramics" required /><FieldError errors={state.errors?.name} /></label>
-      <label className="field"><span>Description</span><textarea name="description" rows={3} placeholder="What belongs in this discipline?" required /><FieldError errors={state.errors?.description} /></label>
+      <label className="field"><span>Category name</span><input name="name" placeholder="e.g. Hydraulic Components" required /><FieldError errors={state.errors?.name} /></label>
+      <label className="field"><span>Description</span><textarea name="description" rows={3} placeholder="What belongs in this category?" required /><FieldError errors={state.errors?.description} /></label>
       <label className="field"><span>Image URL</span><input name="imageUrl" placeholder="https://…" required /><FieldError errors={state.errors?.imageUrl} /></label>
       <button type="submit" className="button-dark" disabled={pending} aria-busy={pending}>
         {pending ? "Adding…" : <><Plus className="icon-16" /> Add category</>}

@@ -49,7 +49,7 @@ export function MachineryPage() {
           <div className="pg-split">
             <div className="pg-split__media">
               <img
-                src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80"
+                src="https://images.pexels.com/photos/34100276/pexels-photo-34100276.jpeg?auto=compress&cs=tinysrgb&w=1200"
                 alt="Heavy equipment on site"
                 loading="lazy"
               />

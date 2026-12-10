@@ -101,7 +101,7 @@ export function ProductForm({
             <div className="form-section-head"><span>01</span><div><h2>The product</h2><p>How it appears in the public catalogue.</p></div></div>
             <label className="field">
               <span>Product name</span>
-              <input name="name" defaultValue={values.name} placeholder="e.g. Søren Lounge Chair" required />
+              <input name="name" defaultValue={values.name} placeholder="e.g. K3V112DTP Hydraulic Pump" required />
               <FieldError errors={state.errors?.name} />
             </label>
             <label className="field">
@@ -111,13 +111,13 @@ export function ProductForm({
             </label>
             <label className="field">
               <span>Full description</span>
-              <textarea name="description" rows={6} defaultValue={values.description} placeholder="Materials, construction, intended use and finishing detail." required />
+              <textarea name="description" rows={6} defaultValue={values.description} placeholder="Application, fitment, materials, condition and included components." required />
               <FieldError errors={state.errors?.description} />
             </label>
             <label className="field">
               <span>Category</span>
               <select name="categoryId" defaultValue={values.categoryId} required>
-                <option value="">Select a discipline</option>
+                <option value="">Select a category</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <FieldError errors={state.errors?.categoryId} />
@@ -127,11 +127,11 @@ export function ProductForm({
           <section className="form-section">
             <div className="form-section-head"><span>02</span><div><h2>Commercial detail</h2><p>What a buyer needs before making contact.</p></div></div>
             <div className="form-row three">
-              <label className="field"><span>Unit price (USD)</span><input name="price" type="number" min="0" step="0.01" defaultValue={values.price} required /><FieldError errors={state.errors?.price} /></label>
+              <label className="field"><span>Unit price (CAD)</span><input name="price" type="number" min="0" step="0.01" defaultValue={values.price} required /><FieldError errors={state.errors?.price} /></label>
               <label className="field"><span>Minimum order</span><input name="moq" type="number" min="1" defaultValue={values.moq} required /><FieldError errors={state.errors?.moq} /></label>
               <label className="field"><span>Lead time</span><input name="leadTime" defaultValue={values.leadTime} placeholder="6–8 weeks" required /><FieldError errors={state.errors?.leadTime} /></label>
             </div>
-            <label className="field"><span>Country of origin</span><input name="origin" defaultValue={values.origin} placeholder="e.g. Denmark" /><FieldError errors={state.errors?.origin} /></label>
+            <label className="field"><span>Country of origin</span><input name="origin" defaultValue={values.origin} placeholder="e.g. Canada" /><FieldError errors={state.errors?.origin} /></label>
           </section>
 
           <section className="form-section">

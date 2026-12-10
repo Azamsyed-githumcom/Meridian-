@@ -25,6 +25,8 @@ export function PageHero({
   image,
   imageAlt,
   crumbs,
+  banner = false,
+  centered = false,
   children,
 }: {
   eyebrow: string;
@@ -33,10 +35,28 @@ export function PageHero({
   image?: string;
   imageAlt?: string;
   crumbs?: Crumb[];
+  banner?: boolean;
+  centered?: boolean;
   children?: ReactNode;
 }) {
+  if (banner && image) {
+    return (
+      <section className="pg-banner">
+        <img className="pg-banner__bg" src={image} alt={imageAlt ?? ""} loading="eager" />
+        <span className="pg-banner__scrim" aria-hidden="true" />
+        <div className="ns-container pg-banner__inner">
+          {crumbs && <Breadcrumbs items={crumbs} />}
+          <p className="ns-eyebrow ns-eyebrow--light"><span />{eyebrow}</p>
+          <h1 className="pg-banner__title">{title}</h1>
+          <p className="pg-banner__intro">{intro}</p>
+          {children && <div className="pg-hero__actions">{children}</div>}
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className={`pg-hero ${image ? "" : "pg-hero--plain"}`.trim()}>
+    <section className={["pg-hero", image ? "" : "pg-hero--plain", centered ? "pg-hero--center" : ""].filter(Boolean).join(" ")}>
       <div className="ns-container pg-hero__inner">
         <div className="pg-hero__copy">
           {crumbs && <Breadcrumbs items={crumbs} />}

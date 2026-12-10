@@ -45,7 +45,8 @@ function productList(path: URL) {
   if (sort === "name") items.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === "featured") items.sort((a, b) => Number(b.featured) - Number(a.featured));
   const page = Math.max(1, Number(path.searchParams.get("page")) || 1);
-  return { products: items.slice((page - 1) * 9, page * 9), total: items.length, page, totalPages: Math.max(1, Math.ceil(items.length / 9)), categories, manufacturers: [...new Set(products.map((item) => item.manufacturer).filter(Boolean))], brands: [...new Set(products.map((item) => item.equipmentBrand).filter(Boolean))] };
+  const pageSize = 12;
+  return { products: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, totalPages: Math.max(1, Math.ceil(items.length / pageSize)), categories, manufacturers: [...new Set(products.map((item) => item.manufacturer).filter(Boolean))], brands: [...new Set(products.map((item) => item.equipmentBrand).filter(Boolean))] };
 }
 
 async function request<T>(method: string, rawPath: string, body?: unknown): Promise<T> {

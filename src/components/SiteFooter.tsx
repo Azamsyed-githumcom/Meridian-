@@ -87,7 +87,7 @@ export function SiteFooter() {
           <ul>
             {productCategories.map((category) => (
               <li key={category.slug}>
-                <Link to={`/products/category/${category.slug}`}>{category.short}</Link>
+                <Link to={`/products/category/${category.slug}`}>{category.name}</Link>
               </li>
             ))}
             <li><Link to="/products/all">All products</Link></li>

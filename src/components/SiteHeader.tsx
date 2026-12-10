@@ -18,7 +18,7 @@ export function SiteHeader() {
   const { user, refresh } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { items } = useCart();
+  const { count } = useCart();
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export function SiteHeader() {
 
           <Link to="/cart" className="ns-icon-btn" aria-label="Quote list">
             <BagIcon />
-            {items.length > 0 && <b className="ns-cart-badge">{items.length}</b>}
+            {count > 0 && <b className="ns-cart-badge">{count}</b>}
           </Link>
 
           <Link to="/quote" className="ns-header-cta">
@@ -174,7 +174,7 @@ export function SiteHeader() {
           <div className="ns-mobile__foot">
             <Link to="/quote" onClick={() => setMenuOpen(false)}>Request a quote</Link>
             <Link to={user ? workspaceHref : "/login"} onClick={() => setMenuOpen(false)}>{user ? "My account" : "Sign in"}</Link>
-            <Link to="/cart" onClick={() => setMenuOpen(false)}>Quote list ({items.length})</Link>
+            <Link to="/cart" onClick={() => setMenuOpen(false)}>Cart ({count})</Link>
             <a href="tel:18005550148">1 800 555 0148</a>
             {user && <button type="button" className="ns-mobile__signout" onClick={logout}>Sign out</button>}
           </div>

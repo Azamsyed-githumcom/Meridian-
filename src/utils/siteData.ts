@@ -34,37 +34,31 @@ export type ProductCategory = {
 
 const categoryMeta: Record<
   string,
-  { short: string; icon: typeof HydraulicIcon; tags: string[] }
+  { short: string; icon: typeof HydraulicIcon }
 > = {
+  "ground-engaging": {
+    short: "Ground Engaging",
+    icon: GroundEngagingIcon,
+  },
   hydraulics: {
-    short: "Hydraulic Systems",
+    short: "Hydraulics",
     icon: HydraulicIcon,
-    tags: ["Pumps", "Motors", "Valves"],
   },
   undercarriage: {
     short: "Undercarriage",
     icon: UndercarriageIcon,
-    tags: ["Track chains", "Rollers", "Idlers"],
-  },
-  "ground-engaging": {
-    short: "Ground Engaging Tools",
-    icon: GroundEngagingIcon,
-    tags: ["Bucket teeth", "Adapters", "Cutting edges"],
   },
   engine: {
-    short: "Engine Components",
+    short: "Engine",
     icon: EngineIcon,
-    tags: ["Overhaul kits", "Fuel systems", "Turbochargers"],
   },
   drivetrain: {
-    short: "Drivetrain & Final Drive",
+    short: "Drivetrain",
     icon: DumpTruckIcon,
-    tags: ["Final drives", "Travel motors", "Transmission"],
   },
   "service-tools": {
     short: "Service & Repair",
     icon: WrenchIcon,
-    tags: ["Seal kits", "Line boring", "Diagnostic tools"],
   },
 };
 
@@ -72,8 +66,8 @@ export const productCategories: ProductCategory[] = categories.map((category) =>
   const meta = categoryMeta[category.slug] ?? {
     short: category.name,
     icon: CogIcon,
-    tags: category.subcategories ?? [],
   };
+  const subcategories = category.subcategories ?? [];
   return {
     slug: category.slug,
     name: category.name,
@@ -81,8 +75,8 @@ export const productCategories: ProductCategory[] = categories.map((category) =>
     description: category.description,
     image: category.imageUrl,
     icon: meta.icon,
-    tags: meta.tags,
-    subcategories: category.subcategories ?? [],
+    tags: subcategories.slice(0, 3),
+    subcategories,
   };
 });
 
@@ -104,7 +98,7 @@ export const industries: Industry[] = [
     name: "Mining",
     description:
       "Wear parts and components for high-tonnage mining fleets running continuous duty cycles.",
-    image: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/31543919/pexels-photo-31543919.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: PickaxeIcon,
     highlights: ["Haul trucks", "Excavators", "Undercarriage", "GET"],
   },
@@ -113,7 +107,7 @@ export const industries: Industry[] = [
     name: "Construction",
     description:
       "Dependable parts for excavators, loaders and site equipment working in abrasive conditions.",
-    image: "https://images.unsplash.com/photo-1504917595217-d4dc5ebe6122?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/34891691/pexels-photo-34891691.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: HelmetIcon,
     highlights: ["Excavators", "Wheel loaders", "Dozers", "Compaction"],
   },
@@ -122,7 +116,7 @@ export const industries: Industry[] = [
     name: "Agriculture",
     description:
       "Engine and drivetrain support for harvest, field and material-handling machinery.",
-    image: "https://images.unsplash.com/photo-1581092160607-ee22731b68b4?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/14484423/pexels-photo-14484423.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: TractorIcon,
     highlights: ["Tractors", "Harvesters", "Sprayers", "Implements"],
   },
@@ -131,7 +125,7 @@ export const industries: Industry[] = [
     name: "Earthmoving",
     description:
       "Undercarriage and GET solutions engineered for abrasive ground and high-impact work.",
-    image: "https://images.unsplash.com/photo-1575936123452-b67c3203c357?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/29300854/pexels-photo-29300854.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: GroundEngagingIcon,
     highlights: ["Crawler tracks", "Cutting edges", "Rippers", "Buckets"],
   },
@@ -140,7 +134,7 @@ export const industries: Industry[] = [
     name: "Quarrying",
     description:
       "Aggregate handling parts built for continuous production and heavy shock loads.",
-    image: "https://images.unsplash.com/photo-1531058020387-3be344556be6?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/36650737/pexels-photo-36650737.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: MountainIcon,
     highlights: ["Crushers", "Screens", "Loaders", "Conveyors"],
   },
@@ -149,7 +143,7 @@ export const industries: Industry[] = [
     name: "Heavy Equipment",
     description:
       "Hydraulic and powertrain components for mixed fleets and general contractors.",
-    image: "https://images.unsplash.com/photo-1565008576549-57569a49371d?auto=format&fit=crop&w=1400&q=80",
+    image: "https://images.pexels.com/photos/34100276/pexels-photo-34100276.jpeg?auto=compress&cs=tinysrgb&w=1400",
     icon: TruckIcon,
     highlights: ["Hydraulics", "Final drives", "Engines", "Service parts"],
   },
@@ -314,8 +308,8 @@ export const brands: Brand[] = [
 
 export const companyStats = [
   { value: 23, suffix: "+", label: "Years of experience" },
-  { value: 100, suffix: "+", label: "Product categories" },
-  { value: 1000, suffix: "+", label: "Parts available" },
+  { value: 6, suffix: "", label: "Product categories" },
+  { value: 60, suffix: "+", label: "Parts available" },
   { value: 50, suffix: "+", label: "Global markets" },
 ];
 
@@ -339,7 +333,7 @@ export const siteNav: NavItem[] = [
       ...productCategories.map((category) => ({
         label: category.name,
         to: `/products/category/${category.slug}`,
-        description: category.short,
+        description: category.tags.join(" · "),
       })),
       { label: "All products", to: "/products/all", description: "Search the full catalogue" },
     ],
