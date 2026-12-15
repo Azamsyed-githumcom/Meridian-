@@ -1,6 +1,13 @@
 import type { Category, Product, SupplierProfile, User } from "./types.js";
 
-const pexels = (id: string | number) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=1600`;
+// Product imagery is deliberately served from the same origin. The prior remote
+// Pexels URLs added a DNS/TLS hop for every catalogue card and made browsing
+// unreliable on constrained connections. These compressed WebP assets are
+// reused by category to keep the demo catalogue fast and cache-friendly.
+const pexels = (id: string | number) => {
+  const assets = ["/images/ground-engaging.webp", "/images/hydraulics.webp", "/images/undercarriage.webp", "/images/engine.webp", "/images/drivetrain.webp", "/images/service-tools.webp"];
+  return assets[Number(id) % assets.length];
+};
 const now = new Date().toISOString();
 
 // Category imagery lives in /public/images so the same asset is reused by the

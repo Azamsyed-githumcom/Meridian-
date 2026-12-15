@@ -5,74 +5,98 @@ import { industries } from "@/utils/siteData.js";
 
 export function IndustriesPage() {
   return (
-    <div className="pg-page">
+    <div className="pg-page pg-page--industries">
       <PageHero
-        eyebrow="Industries"
-        title={<>Proven where <em>the work is hardest.</em></>}
-        intro="From pit floor to field, our parts support the machines that keep critical industries moving. We understand severe-duty cycles and abrasive conditions."
+        eyebrow="Industries served"
+        title={<>One parts partner for <em>every tough environment.</em></>}
+        intro="From mines and mills to fleets and treatment plants, we source fitment-checked components for the equipment your operation depends on."
+        image="/images/industries/mining.webp"
+        imageAlt="Excavators working in an open-pit mining site"
         crumbs={[{ label: "Industries" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
         <Link to="/machinery" className="ns-btn ns-btn--ghost ns-btn--lg">Explore machinery</Link>
       </PageHero>
 
-      <section className="pg-section">
+      <section className="pg-section pg-industry-library">
         <div className="ns-container">
           <SectionHead
-            eyebrow="Industries we serve"
-            title={<>Built for <em>severe duty.</em></>}
-            intro="Each industry brings its own duty cycle, ground conditions and uptime priorities. Our sourcing and fitment support is built around them."
+            eyebrow="The environments we support"
+            title={<>Coverage across <em>{industries.length} industries.</em></>}
+            intro="Every operation has different duty cycles, materials, and uptime demands. Explore the sectors we help keep moving."
           />
 
-          <div className="pg-ind-grid">
-            {industries.map((industry) => (
-              <article className="pg-ind" key={industry.slug}>
-                <img src={industry.image} alt={industry.name} loading="lazy" />
-                <span className="pg-ind__icon"><industry.icon /></span>
-                <h3 className="pg-ind__title">{industry.name}</h3>
-                <p className="pg-ind__text">{industry.description}</p>
-                <div className="pg-ind__tags">
-                  {industry.highlights.map((highlight) => <span key={highlight}>{highlight}</span>)}
-                </div>
-              </article>
-            ))}
+          <div className="pg-industry-grid">
+            {industries.map((industry, index) => {
+              const IndustryIcon = industry.icon;
+
+              return (
+                <article className="pg-industry-card" key={industry.slug}>
+                  <div className="pg-industry-card__image">
+                    <img
+                      src={industry.image}
+                      alt={industry.imageAlt}
+                      width="640"
+                      height="420"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <span className="pg-industry-card__index">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="pg-industry-card__icon" aria-hidden="true"><IndustryIcon /></span>
+                  </div>
+                  <div className="pg-industry-card__body">
+                    <h3>{industry.name}</h3>
+                    <p>{industry.description}</p>
+                    <div className="pg-industry-card__highlights" aria-label={`${industry.name} support areas`}>
+                      {industry.highlights.map((highlight) => <span key={highlight}>{highlight}</span>)}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section className="pg-section pg-section--tint">
-        <div className="ns-container">
-          <div className="pg-split">
-            <div>
-              <p className="ns-eyebrow"><span />Industry support</p>
-              <h2 className="ns-h2">Reduce unplanned <em>downtime.</em></h2>
-              <p className="pg-body-copy">
-                Plan key component replacements and keep critical part numbers on file before failure occurs. Our
-                specialists help you compare OEM, replacement and rebuilt options against your application and timeline.
-              </p>
-              <ul className="pg-check-list">
-                <li><ArrowRight /> Critical spares planning for fleets and sites</li>
-                <li><ArrowRight /> Wear-part programs for abrasive ground</li>
-                <li><ArrowRight /> Application guidance from experienced specialists</li>
-              </ul>
-              <div className="pg-hero__actions">
-                <Link to="/services" className="ns-btn ns-btn--dark">Explore services <ArrowRight /></Link>
+      <section className="pg-section pg-industry-support">
+        <div className="ns-container pg-industry-support__inner">
+          <div className="pg-industry-support__copy">
+            <p className="ns-eyebrow"><span />Application-first sourcing</p>
+            <h2 className="ns-h2">Parts matched to <em>your operation.</em></h2>
+            <p className="pg-body-copy">
+              Tell us what you run, where it works, and what needs replacing. Our team helps confirm fitment and compare practical supply options.
+            </p>
+            <Link to="/services" className="ns-btn ns-btn--primary">Explore services <ArrowRight /></Link>
+          </div>
+          <div className="pg-industry-support__points">
+            <article>
+              <span>01</span>
+              <div>
+                <h3>Fitment checked</h3>
+                <p>Application guidance before parts are dispatched.</p>
               </div>
-            </div>
-            <div className="pg-split__media">
-              <img
-                src="https://images.pexels.com/photos/29300854/pexels-photo-29300854.jpeg?auto=compress&cs=tinysrgb&w=1200"
-                alt="Ground engaging tools in the field"
-                loading="lazy"
-              />
-            </div>
+            </article>
+            <article>
+              <span>02</span>
+              <div>
+                <h3>Options compared</h3>
+                <p>OEM, replacement, or rebuilt supply to suit the job.</p>
+              </div>
+            </article>
+            <article>
+              <span>03</span>
+              <div>
+                <h3>Built for uptime</h3>
+                <p>Clear lead times and responsive sourcing support.</p>
+              </div>
+            </article>
           </div>
         </div>
       </section>
 
       <CtaBand
-        title={<>Parts that keep <em>production moving.</em></>}
-        intro="Tell us your industry and application. We will recommend the right components and keep your critical part numbers on file."
+        title={<>Keep your operation <em>moving.</em></>}
+        intro="Share your machine details or part number. We'll help find a dependable option for your application."
         primary={{ to: "/quote", label: "Request a quote" }}
         secondary={{ to: "/contact", label: "Contact us" }}
       />

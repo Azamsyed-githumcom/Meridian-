@@ -10,10 +10,12 @@ export function ProductCard({
   product,
   index = 0,
   variant = "standard",
+  detailsAction = "specifications",
 }: {
   product: Product;
   index?: number;
   variant?: "standard" | "feature" | "compact";
+  detailsAction?: "details" | "specifications";
 }) {
   const { add, has } = useCart();
   const images = parseJson<string[]>(product.images, []);
@@ -23,7 +25,7 @@ export function ProductCard({
     <article className={`product-card product-card--${variant}`}>
       <Link to={`/products/${product.slug}`} className="product-card-image" aria-label={`View ${product.name}`}>
         {images[0] ? (
-          <img src={images[0]} alt={product.name} loading={index < 4 ? "eager" : "lazy"} />
+          <img src={images[0]} alt={product.name} loading="lazy" decoding="async" />
         ) : (
           <span className="image-fallback">Hammer Industrial</span>
         )}
@@ -43,8 +45,11 @@ export function ProductCard({
           <span>{product.partType ?? "Replacement part"}</span>
         </div>
         <div className="product-card-actions">
-          <Link to={`/products/${product.slug}#specifications`} className="pc-btn pc-btn--ghost">
-            View Specifications
+          <Link
+            to={`/products/${product.slug}${detailsAction === "specifications" ? "#specifications" : ""}`}
+            className="pc-btn pc-btn--ghost"
+          >
+            {detailsAction === "details" ? "View Details" : "View Specifications"}
           </Link>
           <button type="button" className="pc-btn pc-btn--primary" onClick={() => add(product)} disabled={inCart}>
             {inCart ? "In Cart" : "Add to Cart"}

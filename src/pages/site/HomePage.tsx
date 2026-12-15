@@ -1,8 +1,11 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ProductCard } from "../../components/ProductCard.js";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { HeroShowcase } from "../../components/home/HeroShowcase.js";
 import { products } from "../../utils/mockData.js";
 import { companyStats, productCategories } from "../../utils/siteData.js";
+import type { Product } from "../../utils/types.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,54 +15,62 @@ import {
   CompassIcon,
   ExcavatorIcon,
   FactoryIcon,
-  HeadsetIcon,
+  GlobeIcon,
   HelmetIcon,
   MountainIcon,
   PickaxeIcon,
-  QuoteIcon,
   ShipIcon,
-  ShieldCheck,
-  StarIcon,
-  TagIcon,
   TractorIcon,
   TruckIcon,
   WrenchIcon,
 } from "../../components/Icons.js";
 
-const u = (id: number, w = 1400) => `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+const localImages = ["/images/ground-engaging.webp", "/images/hydraulics.webp", "/images/undercarriage.webp", "/images/engine.webp", "/images/drivetrain.webp", "/images/service-tools.webp"];
+const u = (id: number) => localImages[id % localImages.length];
 
 const IMG = {
-  hydraulics: u(36532643),
-  undercarriage: u(31543919),
-  groundEngaging: u(29300854),
-  engine: u(36463697),
-  drivetrain: u(39300771),
-  service: u(26861428),
   pump: u(36237165),
-  roller: u(34100276),
-  cuttingEdge: u(35332792),
-  injector: u(10733800),
+  undercarriage: u(31543919),
+  hydraulics: u(36532643),
+  groundEngaging: u(29300854),
 };
-
-const reasons = [
-  { title: "Quality assurance", desc: "Every part is checked against OEM fitment and durability standards before it ships.", Icon: ShieldCheck },
-  { title: "Competitive pricing", desc: "Direct sourcing and volume relationships keep pricing sharp without cutting corners.", Icon: TagIcon },
-  { title: "Reliable sourcing", desc: "A vetted supplier network helps us track down hard-to-find components fast.", Icon: CompassIcon },
-  { title: "Global supply", desc: "Warehouses and partners keep inventory moving across markets and time zones.", Icon: BoxesIcon },
-  { title: "Technical expertise", desc: "Specialists who understand machines, part numbers and real-world applications.", Icon: WrenchIcon },
-  { title: "Customer support", desc: "Real people, fast answers and follow-through on every quote and order.", Icon: HeadsetIcon },
-];
+// Kept empty while the former editorial section is intentionally removed.
+const reasons: { title: string; desc: string; Icon: typeof FactoryIcon }[] = [];
 
 const industries = [
-  { title: "Mining", desc: "Wear parts and components for high-tonnage mining fleets.", img: IMG.undercarriage, Icon: PickaxeIcon },
-  { title: "Construction", desc: "Dependable parts for excavators, loaders and site equipment.", img: IMG.groundEngaging, Icon: HelmetIcon },
-  { title: "Agriculture", desc: "Engine and drivetrain support for harvest and field machinery.", img: IMG.engine, Icon: TractorIcon },
-  { title: "Earthmoving", desc: "Undercarriage and GET solutions for abrasive ground conditions.", img: IMG.roller, Icon: ExcavatorIcon },
-  { title: "Quarrying", desc: "Aggregate handling parts built for continuous production.", img: IMG.cuttingEdge, Icon: MountainIcon },
-  { title: "Heavy Equipment", desc: "Hydraulic and powertrain components for mixed fleets.", img: IMG.hydraulics, Icon: TruckIcon },
+  { title: "Mining", desc: "Wear parts and components for high-tonnage mining fleets.", detail: "Undercarriage, GET and hydraulic components for continuous, high-abrasion operation.", Icon: PickaxeIcon },
+  { title: "Construction", desc: "Dependable parts for excavators, loaders and site equipment.", detail: "Fast-moving replacement options for earthmoving fleets, attachments and job-site equipment.", Icon: HelmetIcon },
+  { title: "Agriculture", desc: "Engine and drivetrain support for harvest and field machinery.", detail: "Engine, fuel and powertrain support to keep field schedules on track.", Icon: TractorIcon },
+  { title: "Earthmoving", desc: "Undercarriage and GET solutions for abrasive ground conditions.", detail: "Fitment-focused track, roller, tooth and cutting-edge programs for demanding ground.", Icon: ExcavatorIcon },
+  { title: "Quarrying", desc: "Aggregate handling parts built for continuous production.", detail: "Wear solutions and critical components for crushers, loaders, screens and conveyors.", Icon: MountainIcon },
+  { title: "Heavy Equipment", desc: "Hydraulic and powertrain components for mixed fleets.", detail: "A practical supply partner for mixed fleets with varied machines and applications.", Icon: TruckIcon },
 ];
 
-const brands = ["CAT", "Komatsu", "Volvo CE", "Liebherr", "Hitachi", "Doosan", "Epiroc", "Kawasaki", "Rexroth", "Cummins", "Perkins", "Isuzu"];
+const partnerRows = [
+  {
+    direction: "left",
+    brands: [
+      { name: "Caterpillar" }, { name: "Komatsu" }, { name: "Volvo CE" }, { name: "Liebherr" },
+      { name: "Hitachi" }, { name: "Doosan" }, { name: "John Deere" }, { name: "JCB" },
+    ],
+  },
+  {
+    direction: "right",
+    brands: [
+      { name: "Bosch Rexroth" }, { name: "Bosch" }, { name: "Cummins" }, { name: "Perkins" },
+      { name: "Kawasaki" }, { name: "Isuzu" }, { name: "Caterpillar" }, { name: "Volvo CE" },
+    ],
+  },
+  {
+    direction: "left",
+    brands: [
+      { name: "Hitachi" }, { name: "Doosan" }, { name: "John Deere" }, { name: "JCB" },
+      { name: "Bosch Rexroth" }, { name: "Bosch" }, { name: "Cummins" }, { name: "Isuzu" },
+    ],
+  },
+];
+
+const partnerBrandNames = [...new Set(partnerRows.flatMap((row) => row.brands.map((brand) => brand.name)))];
 
 const services = [
   { title: "Custom manufacturing", desc: "Made-to-spec components and assemblies for unique applications and legacy machines.", Icon: FactoryIcon },
@@ -102,28 +113,68 @@ const news = [
   },
 ];
 
-const productImage = (images: string) => {
-  try {
-    const arr = JSON.parse(images) as string[];
-    return arr[0] ?? "";
-  } catch {
-    return "";
-  }
-};
+const statIcons = [FactoryIcon, BoxesIcon, CogIcon, GlobeIcon] as const;
+const HOME_FEATURED_PRODUCTS_LIMIT = 8;
+const productsByCategory = productCategories.map((category) =>
+  products.filter((product) => product.category.slug === category.slug),
+);
+const productsAcrossCategories: Product[] = [];
+const productRounds = Math.max(0, ...productsByCategory.map((categoryProducts) => categoryProducts.length));
 
-const availabilityLabel: Record<string, string> = {
-  IN_STOCK: "In stock",
-  LIMITED: "Limited",
-  ON_REQUEST: "On request",
-};
+for (let index = 0; index < productRounds; index += 1) {
+  for (const categoryProducts of productsByCategory) {
+    const product = categoryProducts[index];
+    if (product) productsAcrossCategories.push(product);
+  }
+}
 
 export function HomePage() {
-  const featured = products.filter((product) => product.featured).slice(0, 4);
+  const [activeProductCategory, setActiveProductCategory] = useState("all");
+  const [activeIndustry, setActiveIndustry] = useState(0);
+  const [typedWord, setTypedWord] = useState("");
+  const [wordIndex, setWordIndex] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    const words = ["part.", "price.", "now."];
+    const word = words[wordIndex];
+    const complete = typedWord === word;
+    const empty = typedWord === "";
+    const timer = window.setTimeout(() => {
+      if (complete && !deleting) setDeleting(true);
+      else if (empty && deleting) { setDeleting(false); setWordIndex((current) => (current + 1) % words.length); }
+      else setTypedWord(word.slice(0, typedWord.length + (deleting ? -1 : 1)));
+    }, complete && !deleting ? 1300 : deleting ? 55 : 95);
+    return () => window.clearTimeout(timer);
+  }, [deleting, typedWord, wordIndex]);
+  const filteredProducts =
+    activeProductCategory === "all"
+      ? productsAcrossCategories
+      : products.filter((product) => product.category.slug === activeProductCategory);
+  const visibleProducts = filteredProducts.slice(0, HOME_FEATURED_PRODUCTS_LIMIT);
+  const selectedCategory = productCategories.find((category) => category.slug === activeProductCategory);
+  const selectedIndustry = industries[activeIndustry];
+  const SelectedIndustryIcon = selectedIndustry.Icon;
 
   return <div className="ns-home">
     <HeroShowcase />
 
-    {/* 01 — PRODUCT CATEGORIES */}
+    {/* 01 — COMPANY STATISTICS */}
+    <section className="ns-stats" aria-label="Company statistics">
+      <div className="ns-container ns-stats__inner">
+        {companyStats.map((stat, index) => {
+          const Icon = statIcons[index];
+          return (
+            <Reveal key={stat.label} variant="up" delay={index * 120} className="ns-stat">
+              <span className="ns-stat__icon"><Icon /></span>
+              <StatCounter value={stat.value} suffix={stat.suffix} />
+              <span className="ns-stat__label">{stat.label}</span>
+            </Reveal>
+          );
+        })}
+      </div>
+    </section>
+
+    {/* 02 — PRODUCT CATEGORIES */}
     <section className="ns-section ns-cat-sec" id="categories">
       <div className="ns-container">
         <div className="ns-sec-head ns-sec-head--split">
@@ -141,8 +192,8 @@ export function HomePage() {
           {productCategories.map((category, index) => (
             <Reveal
               key={category.slug}
-              variant="clip"
-              delay={index * 90}
+              variant="up"
+              delay={index * 80}
               className={`ns-cat-card ${index === 0 ? "ns-cat-card--feature" : ""}`}
             >
               <Link to={`/products/category/${category.slug}`} className="ns-cat-card__link">
@@ -165,96 +216,71 @@ export function HomePage() {
       </div>
     </section>
 
-    {/* 02 — COMPANY STATISTICS */}
-    <section className="ns-stats" aria-label="Company statistics">
-      <div className="ns-container ns-stats__inner">
-        {companyStats.map((stat, index) => (
-          <Reveal key={stat.label} variant="up" delay={index * 120} className="ns-stat">
-            <StatCounter value={stat.value} suffix={stat.suffix} />
-            <span className="ns-stat__label">{stat.label}</span>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-
     {/* 03 — FEATURED PRODUCTS */}
     <section className="ns-section ns-featured" id="featured">
       <div className="ns-container">
         <div className="ns-sec-head ns-sec-head--split">
           <Reveal variant="up">
-            <p className="ns-eyebrow"><span />Featured parts</p>
-            <h2 className="ns-h2">In stock and<br /><em>ready to ship.</em></h2>
+            <p className="ns-eyebrow"><span />Featured products</p>
+            <h2 className="ns-h2">Parts for every<br /><em>machine system.</em></h2>
           </Reveal>
           <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <p className="ns-lead">A snapshot of popular replacement parts. Send a part number and our specialists will confirm fitment and availability.</p>
-            <Link to="/products" className="ns-link">View all parts <ArrowRight /></Link>
+            <p className="ns-lead">Browse approved replacement parts across every category. Add a part to your cart or open its details for fitment information.</p>
           </Reveal>
         </div>
 
-        <div className="ns-prod-grid">
-          {featured.map((product, index) => (
-            <Reveal key={product.id} variant="up" delay={index * 90} className="ns-prod">
-              <Link to={`/products/${product.slug}`} className="ns-prod__media">
-                <img src={productImage(product.images)} alt={product.name} loading="lazy" />
-                <span className="ns-prod__badge">{availabilityLabel[product.availability ?? "ON_REQUEST"]}</span>
-              </Link>
-              <div className="ns-prod__body">
-                <p className="ns-prod__cat">{product.category.name}</p>
-                <h3 className="ns-prod__name"><Link to={`/products/${product.slug}`}>{product.name}</Link></h3>
-                <dl className="ns-prod__specs">
-                  <div><dt>Part no.</dt><dd>{product.partNumber}</dd></div>
-                  <div><dt>Equipment</dt><dd>{product.equipmentBrand} {product.equipmentModel}</dd></div>
-                </dl>
-                <div className="ns-prod__actions">
-                  <Link to={`/products/${product.slug}`} className="ns-btn ns-btn--ghost">View part</Link>
-                  <Link to={`/quote?part=${encodeURIComponent(product.partNumber ?? "")}`} className="ns-btn ns-btn--primary">Inquire <ArrowRight /></Link>
-                </div>
-              </div>
+        <div className="ns-featured__filters" role="group" aria-label="Filter products by category">
+          <button
+            type="button"
+            className={`ns-featured__filter${activeProductCategory === "all" ? " is-active" : ""}`}
+            aria-pressed={activeProductCategory === "all"}
+            aria-controls="home-featured-products"
+            onClick={() => setActiveProductCategory("all")}
+          >
+            <BoxesIcon /> All products
+          </button>
+          {productCategories.map((category) => (
+            <button
+              key={category.slug}
+              type="button"
+              className={`ns-featured__filter${activeProductCategory === category.slug ? " is-active" : ""}`}
+              aria-pressed={activeProductCategory === category.slug}
+              aria-controls="home-featured-products"
+              onClick={() => setActiveProductCategory(category.slug)}
+            >
+              <category.icon /> {category.name}
+            </button>
+          ))}
+        </div>
+
+        <p className="ns-featured__results" aria-live="polite">
+          Showing {visibleProducts.length} of {filteredProducts.length} products
+        </p>
+
+        <div id="home-featured-products" className="pg-product-grid ns-featured__grid">
+          {visibleProducts.map((product, index) => (
+            <Reveal key={product.id} variant="up" delay={Math.min(index * 45, 225)} className="ns-featured__item">
+              <ProductCard product={product} index={index} detailsAction="details" />
             </Reveal>
           ))}
         </div>
+
+        {filteredProducts.length > visibleProducts.length && (
+          <div className="ns-featured__more">
+            <Link
+              to={selectedCategory ? `/products/category/${selectedCategory.slug}` : "/products/all"}
+              className="ns-btn ns-btn--ghost ns-btn--lg"
+            >
+              {selectedCategory ? "View All in Category" : "Explore All Products"} <ArrowRight />
+            </Link>
+          </div>
+        )}
       </div>
     </section>
 
     {/* 04 — ABOUT */}
-    <section className="ns-section ns-about" id="about">
-      <div className="ns-container ns-about__grid">
-        <div className="ns-about__media">
-          <Reveal variant="left" className="ns-about__img ns-about__img--main">
-            <img src={IMG.undercarriage} alt="Heavy equipment on site" loading="lazy" />
-          </Reveal>
-          <Reveal variant="zoom" delay={220} className="ns-about__img ns-about__img--sub">
-            <img src={IMG.hydraulics} alt="Hydraulic component detail" loading="lazy" />
-          </Reveal>
-          <Reveal variant="up" delay={360} className="ns-about__badge">
-            <QuoteIcon />
-            <span>Fitment checked.<br />Field proven.</span>
-          </Reveal>
-        </div>
-
-        <div className="ns-about__copy">
-          <Reveal variant="right">
-            <p className="ns-eyebrow"><span />About Hammer Industrial</p>
-            <h2 className="ns-h2">A parts partner,<br /><em>not just a supplier.</em></h2>
-            <p className="ns-lead">Hammer Industrial helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support.</p>
-            <p className="ns-body-copy">We combine a deep catalogue with real-world application knowledge. Whether it is a single wear part or a planned overhaul, our team helps you specify the right component, confirm fitment and get it moving.</p>
-            <ul className="ns-about__list">
-              <li><CheckIcon /> OEM and aftermarket options</li>
-              <li><CheckIcon /> Canada-wide shipping and export support</li>
-              <li><CheckIcon /> Application guidance from specialists</li>
-            </ul>
-            <div className="ns-about__rating">
-              <span className="ns-about__stars">{[0, 1, 2, 3, 4].map((star) => <StarIcon key={star} />)}</span>
-              <span>Trusted by fleets and contractors</span>
-            </div>
-            <Link to="/about" className="ns-btn ns-btn--dark">More about us <ArrowRight /></Link>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-
     {/* 05 — WHY CHOOSE US */}
-    <section className="ns-why" id="why">
+    {false && <><section className="ns-why" id="why">
       <div className="ns-container">
         <div className="ns-sec-head ns-sec-head--split ns-sec-head--light">
           <Reveal variant="up">
@@ -280,7 +306,7 @@ export function HomePage() {
     </section>
 
     {/* 06 — INDUSTRIES */}
-    <section className="ns-section ns-industries" id="industries">
+    </>}<section className="ns-section ns-industries" id="industries">
       <div className="ns-container">
         <div className="ns-sec-head ns-sec-head--split">
           <Reveal variant="up">
@@ -292,45 +318,45 @@ export function HomePage() {
           </Reveal>
         </div>
 
-        <div className="ns-ind-grid">
+        <div className="ns-industry-explorer">
+          <div className="ns-industry-list" role="tablist" aria-label="Industries served">
           {industries.map((industry, index) => (
-            <Reveal
-              key={industry.title}
-              variant={index % 2 === 0 ? "left" : "right"}
-              delay={index * 80}
-              className="ns-ind"
-            >
-              <img src={industry.img} alt={industry.title} loading="lazy" />
-              <span className="ns-ind__shade" />
-              <span className="ns-ind__body">
-                <span className="ns-ind__icon"><industry.Icon /></span>
-                <h3>{industry.title}</h3>
-                <p>{industry.desc}</p>
-              </span>
-            </Reveal>
+            <button key={industry.title} type="button" role="tab" aria-selected={index === activeIndustry} className={`ns-industry-tab${index === activeIndustry ? " is-active" : ""}`} onClick={() => setActiveIndustry(index)}>
+              <industry.Icon /><span>{industry.title}</span><ArrowRight />
+            </button>
           ))}
+          </div>
+          <Reveal variant="up" className="ns-industry-detail" key={selectedIndustry.title}>
+            <span className="ns-industry-detail__icon"><SelectedIndustryIcon /></span>
+            <p className="ns-eyebrow"><span />Industry focus</p>
+            <h3>{selectedIndustry.title}</h3>
+            <p>{selectedIndustry.detail}</p>
+            <Link to="/industries" className="ns-link">Explore industry support <ArrowRight /></Link>
+          </Reveal>
         </div>
       </div>
     </section>
 
-    {/* 07 — BRANDS */}
-    <section className="ns-brands" id="brands">
-      <div className="ns-container">
-        <Reveal variant="up" className="ns-brands__head">
-          <p className="ns-eyebrow ns-eyebrow--center"><span />Brands we supply</p>
-          <h2 className="ns-h2">Parts for the names<br /><em>you rely on.</em></h2>
-        </Reveal>
-      </div>
-      <div className="ns-marquee" aria-hidden="true">
-        <div className="ns-marquee__track">
-          {[...brands, ...brands].map((brand, index) => (
-            <span key={`${brand}-${index}`} className="ns-marquee__item">{brand}</span>
-          ))}
+    {/* 07 — GLOBAL BRANDS */}
+    <section className="ns-brands" id="brands" aria-label="Equipment and component brands">
+      <div className="ns-brands__marquees" aria-hidden="true">
+        <div className="ns-brand-marquee">
+          <div className="ns-brand-marquee__track">
+            {[0, 1].map((groupIndex) => (
+              <div className="ns-brand-marquee__group" key={groupIndex}>
+                {partnerBrandNames.map((brand, brandIndex) => (
+                  <div className="ns-brand-marquee__item" key={`${brand}-${brandIndex}`}>
+                    <span className="ns-brand-marquee__name">{brand}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-      <div className="ns-container">
-        <p className="ns-brands__note">Brand names are shown for identification only. Their use does not imply affiliation, partnership or endorsement.</p>
-      </div>
+      <ul className="ns-brands__sr-only" aria-label="Equipment and component brands shown">
+        {partnerBrandNames.map((brand) => <li key={brand}>{brand}</li>)}
+      </ul>
     </section>
 
     {/* 08 — SERVICES */}
@@ -341,9 +367,6 @@ export function HomePage() {
             <p className="ns-eyebrow"><span />Our services</p>
             <h2 className="ns-h2">From one part<br />to <em>full programs.</em></h2>
             <p className="ns-lead">Whether you need a single replacement or a managed supply program, we build the solution around your equipment and schedule.</p>
-            <div className="ns-services__media">
-              <img src={IMG.service} alt="Field service and maintenance" loading="lazy" />
-            </div>
             <Link to="/services" className="ns-btn ns-btn--dark">Explore services <ArrowRight /></Link>
           </Reveal>
         </div>
@@ -372,7 +395,7 @@ export function HomePage() {
     {/* 09 — EXPERTISE */}
     <section className="ns-expertise" id="expertise">
       <div className="ns-container ns-expertise__grid">
-        <Reveal variant="mask" className="ns-expertise__media">
+        <Reveal variant="left" className="ns-expertise__media">
           <img src={IMG.pump} alt="Hydraulic pump component" loading="lazy" />
           <span className="ns-expertise__scan" />
           <span className="ns-expertise__tag"><WrenchIcon /> Fitment verified</span>
@@ -380,7 +403,7 @@ export function HomePage() {
         </Reveal>
 
         <div className="ns-expertise__copy">
-          <Reveal variant="blur">
+          <Reveal variant="up">
             <p className="ns-eyebrow ns-eyebrow--light"><span />Our expertise</p>
             <h2 className="ns-h2">Knowledge that<br /><em>saves downtime.</em></h2>
             <p className="ns-lead">Part numbers only tell part of the story. Our specialists understand applications, compatibility and the realities of the field.</p>
@@ -422,33 +445,34 @@ export function HomePage() {
           </Reveal>
         </div>
 
-        <Reveal variant="zoom" className="ns-globe">
-          <svg viewBox="0 0 420 420" fill="none" aria-hidden="true">
-            <circle cx="210" cy="210" r="168" className="ns-globe__ring" />
-            <ellipse cx="210" cy="210" rx="168" ry="66" className="ns-globe__line" />
-            <ellipse cx="210" cy="210" rx="168" ry="120" className="ns-globe__line" />
-            <ellipse cx="210" cy="210" rx="66" ry="168" className="ns-globe__line" />
-            <ellipse cx="210" cy="210" rx="120" ry="168" className="ns-globe__line" />
-            <path d="M60 160c60 40 120 40 300-10M60 260c90-30 180-30 300 20" className="ns-globe__route" />
-            <g className="ns-globe__orbit">
-              <circle cx="210" cy="210" r="150" className="ns-globe__dash" />
-              <circle cx="360" cy="210" r="5" className="ns-globe__sat" />
-            </g>
-            <g className="ns-globe__nodes">
-              <circle cx="140" cy="170" r="5" className="ns-globe__node" />
-              <circle cx="250" cy="130" r="4" className="ns-globe__node" />
-              <circle cx="300" cy="220" r="6" className="ns-globe__node" />
-              <circle cx="180" cy="280" r="4" className="ns-globe__node" />
-              <circle cx="120" cy="250" r="5" className="ns-globe__node" />
-              <circle cx="270" cy="300" r="4" className="ns-globe__node" />
-            </g>
-          </svg>
-        </Reveal>
+        <div className="ns-world__statement" aria-label="Supply network capabilities">
+          <div className="ns-world__capability">
+            <span>01</span>
+            <div>
+              <strong>Fitment support</strong>
+              <small>Application guidance before parts are dispatched.</small>
+            </div>
+          </div>
+          <div className="ns-world__capability">
+            <span>02</span>
+            <div>
+              <strong>Export-ready logistics</strong>
+              <small>Clear documentation and coordinated shipping.</small>
+            </div>
+          </div>
+          <div className="ns-world__capability">
+            <span>03</span>
+            <div>
+              <strong>Responsive sourcing</strong>
+              <small>Practical alternatives for urgent requirements.</small>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     {/* 12 — NEWS & INSIGHTS */}
-    <section className="ns-section ns-news" id="news">
+    {false && <><section className="ns-section ns-news" id="news">
       <div className="ns-container">
         <div className="ns-sec-head ns-sec-head--split">
           <Reveal variant="up">
@@ -461,7 +485,7 @@ export function HomePage() {
         </div>
 
         <div className="ns-news__grid">
-          <Reveal variant="clip" className="ns-news__feature">
+          <Reveal variant="up" className="ns-news__feature">
             <Link to="/industries" className="ns-news__feature-link">
               <img src={news[0].img} alt={news[0].title} loading="lazy" />
               <span className="ns-news__feature-body">
@@ -492,21 +516,11 @@ export function HomePage() {
     </section>
 
     {/* 13 — STRONG CTA */}
-    <section className="ns-cta">
-      <div className="ns-cta__bg" aria-hidden="true">
-        <img
-          src="/images/hero-desktop.webp"
-          alt=""
-          width={1672}
-          height={941}
-          loading="lazy"
-          decoding="async"
-        />
-      </div>
+    </>}<section className="ns-cta">
       <div className="ns-container ns-cta__inner">
         <Reveal variant="up">
           <p className="ns-eyebrow ns-eyebrow--light"><span />Right part. Right price. Now.</p>
-          <h2 className="ns-cta__title">Find the right part.<br /><em>Keep the fleet moving.</em></h2>
+          <h2 className="ns-cta__title">Find the right<br /><em className="ns-cta__typed">{typedWord}<span aria-hidden="true">|</span></em></h2>
         </Reveal>
         <Reveal variant="up" delay={160} className="ns-cta__actions">
           <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>

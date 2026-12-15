@@ -12,10 +12,7 @@
 
     <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/images/hero-desktop.webp" as="image" type="image/webp" fetchpriority="high" />
-    <link rel="preload" href="/images/hydraulics.webp" as="image" type="image/webp" fetchpriority="high" />
-    <link rel="preload" href="/images/undercarriage.webp" as="image" type="image/webp" fetchpriority="high" />
-    <link rel="preload" href="/images/engine.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="/images/hero-desktop.avif" as="image" type="image/avif" fetchpriority="high" />
 
     <title>Hammer Industrial | Heavy Equipment Replacement Parts</title>
 
@@ -160,18 +157,6 @@
     </div>
 
     <div id="root"></div>
-    <script>
-      window.setTimeout(function () {
-        var loader = document.getElementById("hi-loader");
-        if (loader && !loader.classList.contains("is-done")) {
-          loader.classList.add("is-visible");
-        }
-      }, 350);
-      window.setTimeout(function () {
-        var loader = document.getElementById("hi-loader");
-        if (loader) loader.classList.add("is-done");
-      }, 6500);
-    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

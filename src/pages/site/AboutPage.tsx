@@ -17,7 +17,7 @@ export function AboutPage() {
         eyebrow="About Hammer Industrial"
         title={<>A parts partner, <em>not just a supplier.</em></>}
         intro="Hammer Industrial helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support."
-        image="https://images.pexels.com/photos/34891691/pexels-photo-34891691.jpeg?auto=compress&cs=tinysrgb&w=1200"
+        image="/images/ground-engaging.webp"
         imageAlt="Heavy equipment working on site"
         crumbs={[{ label: "Company", to: "/about" }, { label: "About us" }]}
       >
@@ -48,7 +48,7 @@ export function AboutPage() {
             </div>
             <div className="pg-split__media">
               <img
-                src="https://images.pexels.com/photos/36532643/pexels-photo-36532643.jpeg?auto=compress&cs=tinysrgb&w=1200"
+                src="/images/hydraulics.webp"
                 alt="Hydraulic components in a workshop"
                 loading="lazy"
               />

@@ -37,7 +37,7 @@ const slides: Slide[] = [
     primaryTo: "/products",
     secondaryLabel: "Talk to a specialist",
     secondaryTo: "/contact",
-    images: ["/images/hero-desktop.webp", "/images/hydraulics.webp", "/images/undercarriage.webp", "/images/engine.webp"],
+    images: ["/images/hero-desktop.avif", "/images/hydraulics.webp", "/images/undercarriage.webp", "/images/engine.webp"],
     alts: [
       "Heavy equipment working on a large industrial site",
       "Hydraulic pump and valve components",
@@ -234,13 +234,19 @@ export function HeroShowcase() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  // Warm the next slide's imagery so crossfades never reveal an empty stage.
+  // Warm only the next slide, after the initial render. This keeps LCP focused
+  // on the first slide instead of competing with the rest of the carousel.
   useEffect(() => {
     const next = slides[(active + 1) % slides.length];
-    next.images.forEach((src) => {
-      const image = new Image();
-      image.src = src;
-    });
+    const warm = () => next.images.forEach((src) => { const image = new Image(); image.src = src; });
+    const requestIdle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+    const cancelIdle = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+    const idle = requestIdle?.(warm, { timeout: 2500 });
+    if (idle === undefined) {
+      const timeout = window.setTimeout(warm, 1200);
+      return () => window.clearTimeout(timeout);
+    }
+    return () => cancelIdle?.(idle);
   }, [active]);
 
   const slide = slides[active];
@@ -302,10 +308,7 @@ export function HeroShowcase() {
                   }`}
                   aria-hidden={index !== active}
                 >
-                  <SlideArt
-                    slide={item}
-                    eager={index === 0 || index === 1 || index === active}
-                  />
+                  {(index === active || index === previous) && <SlideArt slide={item} eager={index === active} />}
                 </div>
               ))}
 

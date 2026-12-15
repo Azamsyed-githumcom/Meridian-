@@ -5,14 +5,10 @@ export type RevealVariant =
   | "left"
   | "right"
   | "zoom"
-  | "blur"
-  | "clip"
-  | "mask"
   | "none";
 
 /**
- * Wraps content in a scroll-triggered reveal. Each variant animates differently
- * so sections never feel like the same fade-in repeated everywhere.
+ * Reveals content with a subtle opacity and transform transition as it enters view.
  */
 export function Reveal({
   children,

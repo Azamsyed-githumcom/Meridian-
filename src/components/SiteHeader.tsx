@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
 import { useCart } from "@/hooks/cart.js";
@@ -28,6 +28,9 @@ export function SiteHeader() {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+  const mobileSearchToggleRef = useRef<HTMLButtonElement>(null);
 
   const workspaceHref = user?.role === "ADMIN" ? "/admin" : user?.role === "SUPPLIER" ? "/dashboard" : "/account";
 
@@ -43,10 +46,48 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+
+    const desktopViewport = window.matchMedia("(min-width: 641px)");
+    if (desktopViewport.matches) {
+      setMobileSearchOpen(false);
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusFrame = window.requestAnimationFrame(() => mobileSearchInputRef.current?.focus());
+    const onDesktopViewport = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileSearchOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileSearchOpen(false);
+        mobileSearchToggleRef.current?.focus();
+      }
+    };
+    desktopViewport.addEventListener("change", onDesktopViewport);
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      desktopViewport.removeEventListener("change", onDesktopViewport);
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileSearchOpen]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setMenuOpen(false);
+    setMobileSearchOpen(false);
     navigate(`/products/all${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
+  };
+
+  const closeMobileSearch = () => {
+    setMobileSearchOpen(false);
+    mobileSearchToggleRef.current?.focus();
   };
 
   const logout = async () => {
@@ -68,6 +109,17 @@ export function SiteHeader() {
               <MailIcon />
               <span>{companyInfo.email}</span>
             </a>
+            <button
+              ref={mobileSearchToggleRef}
+              type="button"
+              className="ns-topsearch-toggle"
+              aria-label="Open product search"
+              aria-expanded={mobileSearchOpen}
+              aria-controls="mobile-product-search"
+              onClick={() => setMobileSearchOpen(true)}
+            >
+              <SearchIcon />
+            </button>
           </div>
 
           <form className="ns-topsearch" role="search" onSubmit={submit}>
@@ -100,6 +152,42 @@ export function SiteHeader() {
             </span>
           </div>
         </div>
+        {mobileSearchOpen && (
+          <div
+            className="ns-mobile-search-overlay"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeMobileSearch();
+            }}
+          >
+            <form
+              id="mobile-product-search"
+              className="ns-mobile-search"
+              role="search"
+              aria-label="Search products"
+              onSubmit={submit}
+            >
+              <SearchIcon className="ns-mobile-search__icon" />
+              <label htmlFor="mobile-site-search" className="sr-only">Search products</label>
+              <input
+                ref={mobileSearchInputRef}
+                id="mobile-site-search"
+                name="q"
+                type="search"
+                autoComplete="off"
+                enterKeyHint="search"
+                placeholder="Search part number, name or brand"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button type="submit" className="ns-mobile-search__submit" aria-label="Search products">
+                <ArrowRight />
+              </button>
+              <button type="button" className="ns-mobile-search__close" aria-label="Close search" onClick={closeMobileSearch}>
+                <CloseIcon />
+              </button>
+            </form>
+          </div>
+        )}
       </div>
 
       <header className={`ns-header${scrolled ? " ns-header--scrolled" : ""}`}>

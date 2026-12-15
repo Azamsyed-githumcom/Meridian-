@@ -6,9 +6,6 @@ import { ArrowRight, SearchIcon } from "@/components/Icons.js";
 import { products } from "@/utils/mockData.js";
 import { categoryBySlug, productCategories } from "@/utils/siteData.js";
 
-const unique = (values: (string | undefined)[]) =>
-  [...new Set(values.filter(Boolean) as string[])].sort();
-
 const availabilityOrder = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
 
 export function CategoryPage() {
@@ -34,10 +31,6 @@ export function CategoryPage() {
   const brand = params.get("brand") ?? "";
   const partType = params.get("partType") ?? "";
   const sort = params.get("sort") ?? "featured";
-
-  const manufacturers = unique(allProducts.map((product) => product.manufacturer));
-  const brands = unique(allProducts.map((product) => product.equipmentBrand));
-  const partTypes = unique(allProducts.map((product) => product.partType));
 
   const matches = allProducts
     .filter((product) => {
@@ -139,36 +132,6 @@ export function CategoryPage() {
           </div>
 
           <div className="pg-filter-row">
-            <label>
-              Availability
-              <select value={availability} onChange={(event) => update({ availability: event.target.value })}>
-                <option value="">Any availability</option>
-                <option value="IN_STOCK">In stock</option>
-                <option value="LIMITED">Limited stock</option>
-                <option value="ON_REQUEST">On request</option>
-              </select>
-            </label>
-            <label>
-              Manufacturer
-              <select value={manufacturer} onChange={(event) => update({ manufacturer: event.target.value })}>
-                <option value="">All manufacturers</option>
-                {manufacturers.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label>
-              Equipment brand
-              <select value={brand} onChange={(event) => update({ brand: event.target.value })}>
-                <option value="">All brands</option>
-                {brands.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label>
-              Part type
-              <select value={partType} onChange={(event) => update({ partType: event.target.value })}>
-                <option value="">All part types</option>
-                {partTypes.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
             {hasFilters && (
               <button type="button" className="pg-filter-clear" onClick={clear}>Clear filters</button>
             )}

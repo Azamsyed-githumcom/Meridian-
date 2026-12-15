@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHero, CtaBand } from "@/components/site/PageKit.js";
 import { api, ApiError } from "@/utils/api.js";
-import { ArrowRight, ClockIcon, MailIcon, MapPinIcon, PhoneIcon } from "@/components/Icons.js";
+import { ArrowRight, MailIcon, MapPinIcon, PhoneIcon } from "@/components/Icons.js";
+import { Reveal } from "@/components/Reveal.js";
 import { companyInfo } from "@/utils/siteData.js";
 
 export function ContactPage() {
@@ -28,7 +29,7 @@ export function ContactPage() {
   };
 
   return (
-    <div className="pg-page">
+    <div className="pg-page pg-page--contact">
       <PageHero
         eyebrow="Contact Hammer Industrial"
         title={<>Let&apos;s start a <em>conversation.</em></>}
@@ -39,12 +40,12 @@ export function ContactPage() {
         <a href={companyInfo.phoneHref} className="ns-btn ns-btn--ghost ns-btn--lg">Call {companyInfo.phone}</a>
       </PageHero>
 
-      <section className="pg-section">
+      <section className="pg-section pg-section--tint pg-contact-section">
         <div className="ns-container">
           <div className="pg-contact-grid">
-            <div>
+            <Reveal variant="up" className="pg-contact-primary">
               <p className="ns-eyebrow"><span />Send a message</p>
-              <h2 className="ns-h2" style={{ marginBottom: 22 }}>How can we <em>help?</em></h2>
+              <h2 className="ns-h2 pg-contact-form-title">How can we <em>help?</em></h2>
               <form className="pg-form" onSubmit={submit}>
                 {state.message && (
                   <div className={`pg-form__${state.status === "success" ? "success" : "error"}`} role="status">{state.message}</div>
@@ -64,28 +65,31 @@ export function ContactPage() {
                 </button>
                 <p className="pg-form__note">For a part-specific request with photos and quantities, use the <Link to="/quote">quote form</Link>.</p>
               </form>
-            </div>
+            </Reveal>
 
-            <aside className="pg-contact-card">
-              <h2>Talk to a specialist</h2>
-              <p>Parts, fitment and availability support for crews across Canada.</p>
-              <a className="pg-contact-item" href={companyInfo.phoneHref}>
-                <PhoneIcon />
-                <span><strong>{companyInfo.phone}</strong><span>{companyInfo.hours}</span></span>
-              </a>
-              <a className="pg-contact-item" href={companyInfo.emailHref}>
-                <MailIcon />
-                <span><strong>{companyInfo.email}</strong><span>Quotes &amp; fitment help</span></span>
-              </a>
-              <div className="pg-contact-item">
-                <MapPinIcon />
-                <span><strong>{companyInfo.address}</strong><span>Canada-wide shipping</span></span>
-              </div>
-              <div className="pg-contact-item">
-                <ClockIcon />
-                <span><strong>Same-day quotes</strong><span>Request a callback</span></span>
-              </div>
-            </aside>
+            <Reveal variant="right" delay={120} className="pg-contact-aside">
+              <aside className="pg-contact-card">
+                <p className="ns-eyebrow ns-eyebrow--light"><span />Direct support</p>
+                <h2>Talk to a specialist</h2>
+                <p className="pg-contact-card__intro">Parts, fitment and availability support for crews across Canada.</p>
+                <div className="pg-contact-response">
+                  <span className="pg-contact-response__dot" aria-hidden="true" />
+                  <span><small>Typical response</small><strong>Usually the same business day</strong></span>
+                </div>
+                <a className="pg-contact-item" href={companyInfo.phoneHref}>
+                  <PhoneIcon />
+                  <span><strong>{companyInfo.phone}</strong><span>{companyInfo.hours}</span></span>
+                </a>
+                <a className="pg-contact-item" href={companyInfo.emailHref}>
+                  <MailIcon />
+                  <span><strong>{companyInfo.email}</strong><span>Quotes &amp; fitment help</span></span>
+                </a>
+                <div className="pg-contact-item">
+                  <MapPinIcon />
+                  <span><strong>{companyInfo.address}</strong><span>Canada-wide shipping</span></span>
+                </div>
+              </aside>
+            </Reveal>
           </div>
         </div>
       </section>

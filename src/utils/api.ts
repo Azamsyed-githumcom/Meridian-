@@ -50,7 +50,6 @@ function productList(path: URL) {
 }
 
 async function request<T>(method: string, rawPath: string, body?: unknown): Promise<T> {
-  await new Promise((resolve) => window.setTimeout(resolve, 80));
   const path = new URL(rawPath, window.location.origin);
   const route = path.pathname; const user = getSession(); const data = asRecord(body);
   if (route === "/auth/me") return { user } as T;

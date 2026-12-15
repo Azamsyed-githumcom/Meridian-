@@ -88,6 +88,7 @@ export type Industry = {
   name: string;
   description: string;
   image: string;
+  imageAlt: string;
   icon: typeof PickaxeIcon;
   highlights: string[];
 };
@@ -97,55 +98,151 @@ export const industries: Industry[] = [
     slug: "mining",
     name: "Mining",
     description:
-      "Wear parts and components for high-tonnage mining fleets running continuous duty cycles.",
-    image: "https://images.pexels.com/photos/31543919/pexels-photo-31543919.jpeg?auto=compress&cs=tinysrgb&w=1400",
+      "Fitment-checked wear and drivetrain parts for high-cycle fleets in abrasive, remote conditions.",
+    image: "/images/industries/mining.webp",
+    imageAlt: "Excavators working in an open-pit mining site",
     icon: PickaxeIcon,
-    highlights: ["Haul trucks", "Excavators", "Undercarriage", "GET"],
+    highlights: ["Haul trucks", "Excavators", "Undercarriage"],
+  },
+  {
+    slug: "steel",
+    name: "Steel",
+    description:
+      "Wear and powertrain components for mills, material handling, and demanding production lines.",
+    image: "/images/industries/steel.webp",
+    imageAlt: "Steel production inside a heavy industrial mill",
+    icon: FactoryIcon,
+    highlights: ["Mills", "Material handling", "Conveyors"],
+  },
+  {
+    slug: "pulp-paper",
+    name: "Pulp & Paper",
+    description:
+      "Reliable parts for mill machinery, roll handling, and continuous processing operations.",
+    image: "/images/industries/pulp-paper.webp",
+    imageAlt: "Historic pulp and paper mill machinery",
+    icon: FactoryIcon,
+    highlights: ["Paper machines", "Roll handling", "Pumps"],
+  },
+  {
+    slug: "aggregate-cement",
+    name: "Aggregate & Cement",
+    description:
+      "Components for quarry fleets and high-impact, dust-heavy material processing.",
+    image: "/images/industries/aggregate-cement.webp",
+    imageAlt: "Excavator at work in a large open-pit quarry",
+    icon: MountainIcon,
+    highlights: ["Crushers", "Screens", "Conveyors"],
+  },
+  {
+    slug: "automotive",
+    name: "Automotive",
+    description:
+      "Replacement parts for assembly lines, plant equipment, and automotive material handling.",
+    image: "/images/industries/automotive.webp",
+    imageAlt: "Automated machinery on an automotive production line",
+    icon: CogIcon,
+    highlights: ["Assembly lines", "Plant equipment", "Conveyors"],
   },
   {
     slug: "construction",
     name: "Construction",
     description:
-      "Dependable parts for excavators, loaders and site equipment working in abrasive conditions.",
-    image: "https://images.pexels.com/photos/34891691/pexels-photo-34891691.jpeg?auto=compress&cs=tinysrgb&w=1400",
+      "Parts support for earthmoving fleets, site machines, and demanding project schedules.",
+    image: "/images/industries/construction.webp",
+    imageAlt: "Excavator loading a dump truck at a construction site",
     icon: HelmetIcon,
-    highlights: ["Excavators", "Wheel loaders", "Dozers", "Compaction"],
+    highlights: ["Excavators", "Dozers", "Wheel loaders"],
   },
   {
-    slug: "agriculture",
-    name: "Agriculture",
+    slug: "food-beverage",
+    name: "Food & Beverage",
     description:
-      "Engine and drivetrain support for harvest, field and material-handling machinery.",
-    image: "https://images.pexels.com/photos/14484423/pexels-photo-14484423.jpeg?auto=compress&cs=tinysrgb&w=1400",
-    icon: TractorIcon,
-    highlights: ["Tractors", "Harvesters", "Sprayers", "Implements"],
+      "Equipment parts for processing, packaging, and high-throughput production environments.",
+    image: "/images/industries/food-beverage.webp",
+    imageAlt: "Food processing operations inside a production facility",
+    icon: BoxesIcon,
+    highlights: ["Processing", "Pumps", "Conveyors"],
   },
   {
-    slug: "earthmoving",
-    name: "Earthmoving",
+    slug: "industrial-packaging",
+    name: "Industrial Packaging",
     description:
-      "Undercarriage and GET solutions engineered for abrasive ground and high-impact work.",
-    image: "https://images.pexels.com/photos/29300854/pexels-photo-29300854.jpeg?auto=compress&cs=tinysrgb&w=1400",
-    icon: GroundEngagingIcon,
-    highlights: ["Crawler tracks", "Cutting edges", "Rippers", "Buckets"],
+      "Support for packaging lines, conveyor systems, and material handling equipment.",
+    image: "/images/industries/industrial-packaging.webp",
+    imageAlt: "Boxes moving through a factory conveyor system",
+    icon: BoxesIcon,
+    highlights: ["Packaging lines", "Conveyors", "Palletizing"],
   },
   {
-    slug: "quarrying",
-    name: "Quarrying",
+    slug: "marine",
+    name: "Marine",
     description:
-      "Aggregate handling parts built for continuous production and heavy shock loads.",
-    image: "https://images.pexels.com/photos/36650737/pexels-photo-36650737.jpeg?auto=compress&cs=tinysrgb&w=1400",
-    icon: MountainIcon,
-    highlights: ["Crushers", "Screens", "Loaders", "Conveyors"],
+      "Parts for port equipment, cargo handling, and marine support operations.",
+    image: "/images/industries/marine.webp",
+    imageAlt: "Cargo ship moving through open water",
+    icon: ShipIcon,
+    highlights: ["Ports", "Cargo handling", "Vessel service"],
   },
   {
-    slug: "heavy-equipment",
-    name: "Heavy Equipment",
+    slug: "mobile-equipment",
+    name: "Mobile Equipment",
     description:
-      "Hydraulic and powertrain components for mixed fleets and general contractors.",
-    image: "https://images.pexels.com/photos/34100276/pexels-photo-34100276.jpeg?auto=compress&cs=tinysrgb&w=1400",
+      "Fitment-checked components for mobile fleets operating on and off the road.",
+    image: "/images/industries/mobile-equipment.webp",
+    imageAlt: "Heavy mobile equipment operating in a worksite",
     icon: TruckIcon,
-    highlights: ["Hydraulics", "Final drives", "Engines", "Service parts"],
+    highlights: ["Loaders", "Graders", "Service vehicles"],
+  },
+  {
+    slug: "oil-gas",
+    name: "Oil & Gas",
+    description:
+      "Heavy-duty components for field equipment, processing plants, and critical service assets.",
+    image: "/images/industries/oil-gas.webp",
+    imageAlt: "Offshore oil platform at sea",
+    icon: WrenchIcon,
+    highlights: ["Field equipment", "Pumps", "Processing"],
+  },
+  {
+    slug: "power-generation",
+    name: "Power Generation",
+    description:
+      "Parts for generation equipment, auxiliary systems, and plant maintenance programs.",
+    image: "/images/industries/power-generation.webp",
+    imageAlt: "Industrial power generation facility",
+    icon: EngineIcon,
+    highlights: ["Turbines", "Pumps", "Plant maintenance"],
+  },
+  {
+    slug: "recycling",
+    name: "Recycling",
+    description:
+      "Wear and powertrain components for sorting, shredding, and materials recovery equipment.",
+    image: "/images/industries/recycling.webp",
+    imageAlt: "Recyclable material moving along an industrial sorting conveyor",
+    icon: UndercarriageIcon,
+    highlights: ["Shredders", "Sorting lines", "Conveyors"],
+  },
+  {
+    slug: "transportation",
+    name: "Transportation",
+    description:
+      "Replacement parts for fleet vehicles, trailers, and freight support equipment.",
+    image: "/images/industries/transportation.webp",
+    imageAlt: "Freight truck traveling along a highway",
+    icon: DumpTruckIcon,
+    highlights: ["Trucks", "Trailers", "Fleet service"],
+  },
+  {
+    slug: "wastewater",
+    name: "Wastewater",
+    description:
+      "Durable pump, valve, and process-equipment parts for treatment facilities.",
+    image: "/images/industries/wastewater.webp",
+    imageAlt: "Aerial view of water treatment and filtration ponds",
+    icon: HydraulicIcon,
+    highlights: ["Pumps", "Valves", "Filtration"],
   },
 ];
 
