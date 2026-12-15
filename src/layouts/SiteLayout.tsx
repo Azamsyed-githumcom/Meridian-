@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { BrandLogo } from "@/components/BrandLogo.js";
 import { SiteHeader } from "@/components/SiteHeader.js";
 import { SiteFooter } from "@/components/SiteFooter.js";
 
@@ -14,7 +15,15 @@ export function SiteLayout() {
     <div className="site-shell">
       <SiteHeader />
       <main>
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="ns-route-loading" aria-live="polite" aria-label="Loading page">
+              <BrandLogo className="ns-route-loading__logo" />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
       <SiteFooter />
     </div>

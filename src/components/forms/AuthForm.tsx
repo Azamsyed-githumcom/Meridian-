@@ -136,13 +136,13 @@ export function AuthForm({
       <button type="submit" className="button-dark wide" disabled={pending} aria-busy={pending}>
         {pending
           ? mode === "login" ? "Signing in…" : "Creating account…"
-          : mode === "login" ? "Sign in to Northstar" : "Create my account"}{" "}
+          : mode === "login" ? "Sign in to Hammer Industrial" : "Create my account"}{" "}
         <ArrowRight className="icon-16" />
       </button>
 
       <p className="auth-switch">
         {mode === "login" ? (
-          <>New to Northstar? <Link to="/register">Create an account</Link></>
+          <>New to Hammer Industrial? <Link to="/register">Create an account</Link></>
         ) : (
           <>Already registered? <Link to="/login">Sign in</Link></>
         )}

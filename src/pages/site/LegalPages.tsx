@@ -10,7 +10,7 @@ export function PrivacyPage() {
       <PageHero
         eyebrow="Legal"
         title={<>Privacy <em>policy.</em></>}
-        intro="This policy explains what information Northstar Industrial Parts & Supply collects, how we use it, and the choices available to you."
+        intro="This policy explains what information Hammer Industrial collects, how we use it, and the choices available to you."
         crumbs={[{ label: "Privacy policy" }]}
       />
       <section className="pg-section">

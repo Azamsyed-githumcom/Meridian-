@@ -1,4 +1,4 @@
-# Northstar Industrial Parts & Supply
+# Hammer Industrial
 
 Industrial replacement-parts supplier website built with React and Vite. The public site includes part-number search, equipment/manufacturer/availability filters, part dossiers, quote requests with attachments, and an operations-oriented admin workspace.
 
@@ -15,4 +15,4 @@ This repository contains only a Vite frontend; no Express server, Prisma schema,
 
 The routes and API-shaped calls are deliberately structured for a later Express/Prisma replacement. Connect those routes to the production service when its schema and credentials are available.
 
-For the demo operations workspace, sign in as `admin@northstarparts.ca`. Any email containing `supplier` opens a supplier workspace; other addresses open a buyer account.
+For the demo operations workspace, sign in as `admin@hammerindustrial.com`. Any email containing `supplier` opens a supplier workspace; other addresses open a buyer account.

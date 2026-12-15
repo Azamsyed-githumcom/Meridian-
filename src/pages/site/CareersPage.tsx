@@ -70,7 +70,7 @@ export function CareersPage() {
       <section className="pg-section">
         <div className="ns-container">
           <SectionHead
-            eyebrow="Why Northstar"
+            eyebrow="Why Hammer Industrial"
             title={<>Do work that <em>keeps industry moving.</em></>}
             intro="Our team combines sourcing, technical knowledge and customer care. If that sounds like you, we would like to hear from you."
           />
@@ -107,7 +107,7 @@ export function CareersPage() {
                     <li>{role.type}</li>
                   </ul>
                 </div>
-                <a href={`mailto:careers@northstarcomponents.ca?subject=${encodeURIComponent(`Application — ${role.title}`)}`} className="pg-card__link">
+                <a href={`mailto:careers@hammerindustrial.com?subject=${encodeURIComponent(`Application — ${role.title}`)}`} className="pg-card__link">
                   Apply <ArrowUpRight />
                 </a>
               </article>
@@ -159,7 +159,7 @@ export function CareersPage() {
         title={<>Not the right role <em>today?</em></>}
         intro="We keep applications on file. Introduce yourself and we will reach out when a fit opens up."
         primary={{ to: "/contact", label: "Contact us" }}
-        secondary={{ to: "/about", label: "About Northstar" }}
+        secondary={{ to: "/about", label: "About Hammer Industrial" }}
       />
     </div>
   );

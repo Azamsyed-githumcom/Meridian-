@@ -79,7 +79,7 @@ export function Mark({ className }: IconProps) {
   );
 }
 
-export function NorthstarMark({ className }: IconProps) {
+export function HammerMark({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <path d="M7 33V7l20 26V7" stroke="currentColor" strokeWidth="4.5" strokeLinejoin="round" strokeLinecap="round" />

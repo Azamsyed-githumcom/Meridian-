@@ -7,8 +7,8 @@ export class ApiError extends Error {
 }
 
 type SessionUser = User & { supplierProfile?: (typeof suppliers)[number] | null };
-const sessionKey = "northstar-parts-demo-user";
-const inquiriesKey = "northstar-parts-quote-requests";
+const sessionKey = "hammer-industrial-demo-user";
+const inquiriesKey = "hammer-industrial-quote-requests";
 const getSession = (): SessionUser | null => {
   try { return JSON.parse(localStorage.getItem(sessionKey) ?? "null") as SessionUser | null; } catch { return null; }
 };

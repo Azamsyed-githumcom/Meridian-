@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, MailIcon, MapPinIcon, PhoneIcon, SendIcon } from "./Icons.js";
 import { companyInfo, productCategories } from "@/utils/siteData.js";
+import { BrandLogo } from "./BrandLogo.js";
 
 const companyLinks = [
   { to: "/about", label: "About us" },
@@ -56,7 +57,7 @@ export function SiteFooter() {
 
       <div className="ns-footer__inner">
         <div className="ns-footer__brand">
-          <img className="ns-footer__logo" src="/images/logo-light.png" alt="Northstar — Industrial Parts & Supply" />
+          <BrandLogo variant="light" className="ns-footer__logo" />
           <p className="ns-footer__desc">
             A dependable Canadian source for replacement parts and equipment support — helping construction, mining,
             forestry and industrial crews reduce downtime and get back to work.

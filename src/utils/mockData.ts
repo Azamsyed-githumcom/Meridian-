@@ -8,18 +8,18 @@ const now = new Date().toISOString();
 // This list is the single source of truth for category names, descriptions,
 // imagery, ordering and subcategories.
 const categorySeeds: Array<[string, string, string, string, string[]]> = [
-  ["ground-engaging", "Ground Engaging Tools", "Bucket teeth, adapters, cutting edges and wear parts that stay productive in the ground.", "/images/Ground%20Engaging%20Tools.jpeg", ["Bucket teeth", "Adapters", "Cutting edges", "Buckets"]],
-  ["hydraulics", "Hydraulic Components", "Pumps, motors, valves and cylinders built for demanding duty cycles.", "/images/Hydraulic%20Components.jpeg", ["Pumps", "Motors", "Valves", "Cylinders"]],
-  ["undercarriage", "Undercarriage Parts", "Track chains, rollers, idlers and sprockets engineered to carry the load.", "/images/Undercarriage%20Parts.jpeg", ["Track chains", "Rollers", "Idlers", "Sprockets"]],
-  ["engine", "Engine Parts", "Overhaul kits, fuel systems and turbochargers for off-highway fleets.", "/images/Engine%20Parts.jpeg", ["Overhaul kits", "Fuel systems", "Turbochargers", "Filters"]],
-  ["drivetrain", "Drivetrain & Final Drive", "Final drives, travel motors, transmissions and axles for heavy haul fleets.", "/images/Dump-Truck-Parts.png", ["Final drives", "Travel motors", "Transmission", "Axles"]],
-  ["service-tools", "Service & Repair", "Specialty tools, seal kits and field-service equipment to keep fleets operational.", "/images/Attachments-Wear-Parts.jpeg", ["Seal kits", "Line boring", "Diagnostic tools", "Repair kits"]],
+  ["ground-engaging", "Ground Engaging Tools", "Bucket teeth, adapters, cutting edges and wear parts that stay productive in the ground.", "/images/ground-engaging.webp", ["Bucket teeth", "Adapters", "Cutting edges", "Buckets"]],
+  ["hydraulics", "Hydraulic Components", "Pumps, motors, valves and cylinders built for demanding duty cycles.", "/images/hydraulics.webp", ["Pumps", "Motors", "Valves", "Cylinders"]],
+  ["undercarriage", "Undercarriage Parts", "Track chains, rollers, idlers and sprockets engineered to carry the load.", "/images/undercarriage.webp", ["Track chains", "Rollers", "Idlers", "Sprockets"]],
+  ["engine", "Engine Parts", "Overhaul kits, fuel systems and turbochargers for off-highway fleets.", "/images/engine.webp", ["Overhaul kits", "Fuel systems", "Turbochargers", "Filters"]],
+  ["drivetrain", "Drivetrain & Final Drive", "Final drives, travel motors, transmissions and axles for heavy haul fleets.", "/images/drivetrain.webp", ["Final drives", "Travel motors", "Transmission", "Axles"]],
+  ["service-tools", "Service & Repair", "Specialty tools, seal kits and field-service equipment to keep fleets operational.", "/images/service-tools.webp", ["Seal kits", "Line boring", "Diagnostic tools", "Repair kits"]],
 ];
 export const categories: Category[] = categorySeeds.map(([slug, name, description, imageUrl, subcategories], position) => ({ id: `cat-${slug}`, slug, name, description, imageUrl, position: position + 1, subcategories }));
 
 type SupplierSeed = Omit<SupplierProfile, "id" | "userId" | "createdAt" | "updatedAt" | "user"> & { name: string; email: string };
 const supplierSeeds: SupplierSeed[] = [
-  { name: "Northstar Components", email: "parts@northstarcomponents.ca", companyName: "Northstar Components", slug: "northstar-components", tagline: "Reliable replacement parts for hard-working fleets.", description: "An independent Canadian supplier of premium replacement components for construction, mining and forestry equipment.", location: "Edmonton, Alberta", country: "Canada", website: null, foundedYear: 2007, specialties: "Hydraulics, Final Drives, Undercarriage", logoUrl: "NC", heroImageUrl: pexels(34100276), verified: true },
+  { name: "Hammer Components", email: "parts@hammerindustrial.com", companyName: "Hammer Components", slug: "hammer-components", tagline: "Reliable replacement parts for hard-working fleets.", description: "An independent Canadian supplier of premium replacement components for construction, mining and forestry equipment.", location: "Edmonton, Alberta", country: "Canada", website: null, foundedYear: 2007, specialties: "Hydraulics, Final Drives, Undercarriage", logoUrl: "HI", heroImageUrl: pexels(34100276), verified: true },
   { name: "Apex Hydraulics", email: "sales@apexhydraulics.ca", companyName: "Apex Hydraulics", slug: "apex-hydraulics", tagline: "Fluid power, specified for uptime.", description: "Hydraulic component specialists supporting mobile equipment and industrial applications across North America.", location: "Calgary, Alberta", country: "Canada", website: null, foundedYear: 1998, specialties: "Pumps, Motors, Valves", logoUrl: "AH", heroImageUrl: pexels(36532643), verified: true },
   { name: "Iron Ridge Supply", email: "quotes@ironridge.ca", companyName: "Iron Ridge Supply", slug: "iron-ridge-supply", tagline: "Field-proven wear parts and assemblies.", description: "A heavy equipment parts partner focused on dependable fitment, responsive sourcing and practical fleet support.", location: "Kamloops, British Columbia", country: "Canada", website: null, foundedYear: 2012, specialties: "GET, Engine, Service Parts", logoUrl: "IR", heroImageUrl: pexels(31543919), verified: true },
 ];
@@ -91,15 +91,15 @@ const productSeeds = [
 
   // Service & Repair
   ["hydraulic-cylinder-seal-kit", "Boom Cylinder Seal Kit", "Premium seal kit for boom cylinder reseal and planned maintenance.", "SK-320D-BOOM", "Hallite", "CAT", "320D", "Seal Kit", "service-tools", 0, "IN_STOCK", 26861428],
-  ["line-boring-welding-kit", "Portable Line Boring & Welding Kit", "Mobile line boring system for field repair of worn pivot bores.", "LBW-50-PRO", "Northstar", "Universal", "20–80 mm bores", "Line Boring", "service-tools", 0, "ON_REQUEST", 36695775],
+  ["line-boring-welding-kit", "Portable Line Boring & Welding Kit", "Mobile line boring system for field repair of worn pivot bores.", "LBW-50-PRO", "Hammer Industrial", "Universal", "20–80 mm bores", "Line Boring", "service-tools", 0, "ON_REQUEST", 36695775],
   ["hydraulic-filter-kit-320d", "Hydraulic Filter Kit — 320D", "Complete return and pilot filter service kit for scheduled hydraulic maintenance.", "HFK-320D-SVC", "Donaldson", "CAT", "320D / 320DL", "Filter Kit", "service-tools", 2, "IN_STOCK", 35735118],
-  ["track-press-tool-kit", "Track Press Tool Kit", "Portable pin and bushing press kit for field undercarriage service.", "TPK-100-FIELD", "Northstar", "Universal", "Track chains up to 190 mm", "Service Tool", "service-tools", 2, "ON_REQUEST", 10733800],
+  ["track-press-tool-kit", "Track Press Tool Kit", "Portable pin and bushing press kit for field undercarriage service.", "TPK-100-FIELD", "Hammer Industrial", "Universal", "Track chains up to 190 mm", "Service Tool", "service-tools", 2, "ON_REQUEST", 10733800],
   ["swing-motor-seal-kit-320d", "Swing Motor Seal Kit — 320D", "Complete seal and gasket kit for 320D swing motor reseal.", "SK-320D-SWING", "Hallite", "CAT", "320D / 320DL", "Seal Kit", "service-tools", 0, "IN_STOCK", 6876845],
   ["travel-motor-seal-kit-ec210", "Travel Motor Seal Kit — EC210", "Premium seal kit for EC210 travel motor maintenance.", "SK-EC210-TM", "Hallite", "Volvo", "EC210B / EC210C", "Seal Kit", "service-tools", 0, "IN_STOCK", 36532643],
-  ["cylinder-bench-test-kit", "Cylinder Bench Test Kit", "Bench-mounted test kit for hydraulic cylinder pressure and leak checks.", "CBT-100", "Northstar", "Universal", "Cylinders up to 200 mm", "Diagnostic Tool", "service-tools", 0, "ON_REQUEST", 36237165],
-  ["bearing-heater-220v", "Bearing Heater — 220V", "Induction bearing heater for controlled installation of bearings up to 120 kg.", "BH-220", "Northstar", "Universal", "Bearings up to 120 kg", "Service Tool", "service-tools", 0, "LIMITED", 35332792],
-  ["hydraulic-pressure-test-kit", "Hydraulic Pressure Test Kit", "Portable 0–600 bar test kit with gauges, hoses and adapters.", "HPT-600", "Northstar", "Universal", "0–600 bar", "Diagnostic Tool", "service-tools", 0, "IN_STOCK", 29300854],
-  ["pin-bushing-press-set", "Pin & Bushing Press Set", "Field-ready press set for pins and bushings from 40 to 120 mm.", "PBPS-50", "Northstar", "Universal", "40–120 mm pins", "Service Tool", "service-tools", 2, "ON_REQUEST", 36650737],
+  ["cylinder-bench-test-kit", "Cylinder Bench Test Kit", "Bench-mounted test kit for hydraulic cylinder pressure and leak checks.", "CBT-100", "Hammer Industrial", "Universal", "Cylinders up to 200 mm", "Diagnostic Tool", "service-tools", 0, "ON_REQUEST", 36237165],
+  ["bearing-heater-220v", "Bearing Heater — 220V", "Induction bearing heater for controlled installation of bearings up to 120 kg.", "BH-220", "Hammer Industrial", "Universal", "Bearings up to 120 kg", "Service Tool", "service-tools", 0, "LIMITED", 35332792],
+  ["hydraulic-pressure-test-kit", "Hydraulic Pressure Test Kit", "Portable 0–600 bar test kit with gauges, hoses and adapters.", "HPT-600", "Hammer Industrial", "Universal", "0–600 bar", "Diagnostic Tool", "service-tools", 0, "IN_STOCK", 29300854],
+  ["pin-bushing-press-set", "Pin & Bushing Press Set", "Field-ready press set for pins and bushings from 40 to 120 mm.", "PBPS-50", "Hammer Industrial", "Universal", "40–120 mm pins", "Service Tool", "service-tools", 2, "ON_REQUEST", 36650737],
 ] as const;
 
 export const products: Product[] = productSeeds.map((seed, index) => {
@@ -151,7 +151,8 @@ export const products: Product[] = productSeeds.map((seed, index) => {
   return product;
 });
 
-export const adminUser: User = { id: "admin-1", email: "admin@northstarparts.ca", name: "Operations Admin", role: "ADMIN", company: "Northstar Components", phone: null, country: "Canada", city: "Edmonton", bio: null, avatarUrl: null, active: true, createdAt: now, updatedAt: now };
+export const adminUser: User = { id: "admin-1", email: "admin@hammerindustrial.com", name: "Operations Admin", role: "ADMIN", company: "Hammer Components", phone: null, country: "Canada", city: "Edmonton", bio: null, avatarUrl: null, active: true, createdAt: now, updatedAt: now };
 export const buyerUser: User = { id: "buyer-1", email: "fleet@demo.ca", name: "Fleet Manager", role: "BUYER", company: "Demo Heavy Equipment", phone: null, country: "Canada", city: "Edmonton", bio: null, avatarUrl: null, active: true, createdAt: now, updatedAt: now };
 export const productBySlug = (slug: string) => products.find((product) => product.slug === slug);
 export const supplierBySlug = (slug: string) => suppliers.find((supplier) => supplier.slug === slug);
+

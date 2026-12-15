@@ -19,7 +19,7 @@ export function CategoryGallery({
     return (
       <div className="product-gallery">
         <div className="gallery-main">
-          <span className="image-fallback">Northstar</span>
+          <span className="image-fallback">Hammer Industrial</span>
         </div>
       </div>
     );

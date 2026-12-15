@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
+import { HeroShowcase } from "../../components/home/HeroShowcase.js";
 import { products } from "../../utils/mockData.js";
 import { companyStats, productCategories } from "../../utils/siteData.js";
 import {
@@ -17,7 +17,6 @@ import {
   MountainIcon,
   PickaxeIcon,
   QuoteIcon,
-  SearchIcon,
   ShipIcon,
   ShieldCheck,
   StarIcon,
@@ -119,74 +118,10 @@ const availabilityLabel: Record<string, string> = {
 };
 
 export function HomePage() {
-  const navigate = useNavigate();
-  const [query, setQuery] = useState("");
-  const [compactSearch, setCompactSearch] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 640px)");
-    const update = () => setCompactSearch(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-
   const featured = products.filter((product) => product.featured).slice(0, 4);
 
-  const search = (event: FormEvent) => {
-    event.preventDefault();
-    navigate(`/products/all${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
-  };
-
   return <div className="ns-home">
-    {/* HERO — do not modify */}
-    <section className="ns-hero">
-      <div className="ns-hero__media" aria-hidden="true">
-        <picture>
-          <source media="(max-width: 640px)" srcSet="/images/bg%20for%20mobile%20view.png" />
-          <img src="/images/northstar-hero-bg.png" alt="" />
-        </picture>
-      </div>
-
-      <div className="ns-hero__inner">
-        <div className="ns-hero__content">
-          <p className="ns-hero__eyebrow">Global Industrial Parts Marketplace</p>
-          <h1 className="ns-hero__title">The Marketplace of <span className="ns-accent">Parts.</span></h1>
-          <p className="ns-hero__subtitle">Find. Source. Keep Moving.</p>
-          <p className="ns-hero__desc">Quality replacement parts for construction, mining, forestry and industrial equipment — sourced fast and fitment-checked.</p>
-          <form onSubmit={search} className="ns-searchbar">
-            <SearchIcon className="ns-searchbar__icon" />
-            <label htmlFor="ns-hero-search" className="sr-only">Search by part number, brand or machine model</label>
-            <input
-              id="ns-hero-search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={compactSearch ? "Search parts, brands or machines" : "Search by part number, brand or machine model..."}
-            />
-            <button type="submit">Search <ArrowRight className="ns-searchbar__arrow" /></button>
-          </form>
-        </div>
-
-        <div className="ns-hero__aside">
-          <p>Built for<br />Heavy Industry</p>
-        </div>
-      </div>
-
-      <nav className="ns-cats" aria-label="Parts categories">
-        <div className="ns-cats__inner">
-          {productCategories.slice(0, 5).map((category) => (
-            <Link key={category.slug} to={`/products/category/${category.slug}`} className="ns-cat">
-              <span className="ns-cat__icon"><category.icon /></span>
-              <span className="ns-cat__label">{category.name}</span>
-            </Link>
-          ))}
-          <Link to="/products" className="ns-cat ns-cat--browse">
-            <span className="ns-cat__label">Browse All Categories</span>
-            <ArrowRight />
-          </Link>
-        </div>
-      </nav>
-    </section>
+    <HeroShowcase />
 
     {/* 01 — PRODUCT CATEGORIES */}
     <section className="ns-section ns-cat-sec" id="categories">
@@ -299,9 +234,9 @@ export function HomePage() {
 
         <div className="ns-about__copy">
           <Reveal variant="right">
-            <p className="ns-eyebrow"><span />About Northstar</p>
+            <p className="ns-eyebrow"><span />About Hammer Industrial</p>
             <h2 className="ns-h2">A parts partner,<br /><em>not just a supplier.</em></h2>
-            <p className="ns-lead">Northstar Industrial Parts &amp; Supply helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support.</p>
+            <p className="ns-lead">Hammer Industrial helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support.</p>
             <p className="ns-body-copy">We combine a deep catalogue with real-world application knowledge. Whether it is a single wear part or a planned overhaul, our team helps you specify the right component, confirm fitment and get it moving.</p>
             <ul className="ns-about__list">
               <li><CheckIcon /> OEM and aftermarket options</li>
@@ -559,7 +494,14 @@ export function HomePage() {
     {/* 13 — STRONG CTA */}
     <section className="ns-cta">
       <div className="ns-cta__bg" aria-hidden="true">
-        <img src="/images/northstar-hero-bg.png" alt="" />
+        <img
+          src="/images/hero-desktop.webp"
+          alt=""
+          width={1672}
+          height={941}
+          loading="lazy"
+          decoding="async"
+        />
       </div>
       <div className="ns-container ns-cta__inner">
         <Reveal variant="up">

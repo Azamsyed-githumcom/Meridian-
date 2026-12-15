@@ -5,18 +5,173 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Northstar Industrial Parts & Supply  -  quality replacement parts for construction, mining, forestry, and industrial equipment. Fast sourcing, fitment support, and Canada-wide delivery."
+      content="Hammer Industrial — premium replacement parts for construction, mining, forestry, and heavy equipment. Fast sourcing, fitment support, and worldwide delivery."
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
-    <title>Northstar Industrial Parts &amp; Supply | Heavy Equipment Replacement Parts</title>
+    <meta name="theme-color" content="#f4efe9" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/images/hero-desktop.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="/images/hydraulics.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="/images/undercarriage.webp" as="image" type="image/webp" fetchpriority="high" />
+    <link rel="preload" href="/images/engine.webp" as="image" type="image/webp" fetchpriority="high" />
+
+    <title>Hammer Industrial | Heavy Equipment Replacement Parts</title>
+
+    <style>
+      html {
+        background: #f4efe9;
+      }
+      body {
+        margin: 0;
+        background: #f4efe9;
+      }
+      #hi-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #15130f;
+        color: #f4efe9;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+      }
+      #hi-loader.is-visible {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.25s ease, visibility 0s;
+      }
+      #hi-loader.is-done {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+        pointer-events: none;
+      }
+      .hi-loader__inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        transform: translateY(6px);
+      }
+      .hi-loader__mark {
+        width: 62px;
+        height: 62px;
+        filter: drop-shadow(0 14px 30px rgba(244, 116, 12, 0.28));
+      }
+      .hi-loader__word {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+      }
+      .hi-loader__name {
+        font-family: "Bricolage Grotesque", "Arial Black", Arial, sans-serif;
+        font-size: 1.42rem;
+        font-weight: 800;
+        letter-spacing: 0.2em;
+        line-height: 1;
+        padding-left: 0.2em;
+      }
+      .hi-loader__sub {
+        font-family: "DM Sans", Arial, sans-serif;
+        font-size: 0.54rem;
+        font-weight: 700;
+        letter-spacing: 0.52em;
+        line-height: 1;
+        color: #f4740c;
+        padding-left: 0.52em;
+      }
+      .hi-loader__bar {
+        width: 150px;
+        height: 2px;
+        margin-top: 6px;
+        overflow: hidden;
+        background: rgba(244, 239, 233, 0.14);
+      }
+      .hi-loader__bar span {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #f4740c;
+        transform: scaleX(0);
+        transform-origin: left center;
+      }
+      #hi-loader.is-visible .hi-loader__inner {
+        animation: hi-loader-rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      }
+      #hi-loader.is-visible .hi-loader__bar span {
+        animation: hi-loader-progress 1.5s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+      }
+      @keyframes hi-loader-rise {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @keyframes hi-loader-progress {
+        0% {
+          transform: scaleX(0);
+        }
+        55% {
+          transform: scaleX(0.72);
+        }
+        100% {
+          transform: scaleX(0.94);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #hi-loader,
+        #hi-loader * {
+          animation: none !important;
+          transition-duration: 0.01s !important;
+        }
+        .hi-loader__bar span {
+          transform: scaleX(0.92);
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="hi-loader" role="status" aria-label="Loading Hammer Industrial">
+      <div class="hi-loader__inner">
+        <svg class="hi-loader__mark" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+          <path d="M24 2.6 43.4 13.7v20.6L24 45.4 4.6 34.3V13.7L24 2.6Z" fill="#f4740c" />
+          <path d="M24 2.6 43.4 13.7v20.6L24 45.4 4.6 34.3V13.7L24 2.6Z" fill="#1c1b19" fill-opacity=".12" />
+          <path d="M24 5.4 40.9 15v18L24 42.6 7.1 33V15L24 5.4Z" stroke="#1c1b19" stroke-opacity=".22" stroke-width="1.2" />
+          <path d="M11.4 13.2h17.1v7.4H11.4z" fill="#1c1b19" />
+          <path d="M11.4 14.5h17.1v1.8H11.4z" fill="#fff" fill-opacity=".22" />
+          <path d="M16.2 20.2h5.9v5.2h-5.9z" fill="#1c1b19" />
+          <path d="M20.5 22.7 25.8 20l9.6 17.4-5.3 2.9z" fill="#1c1b19" />
+        </svg>
+        <div class="hi-loader__word">
+          <span class="hi-loader__name">HAMMER</span>
+          <span class="hi-loader__sub">INDUSTRIAL</span>
+        </div>
+        <div class="hi-loader__bar"><span></span></div>
+      </div>
+    </div>
+
     <div id="root"></div>
+    <script>
+      window.setTimeout(function () {
+        var loader = document.getElementById("hi-loader");
+        if (loader && !loader.classList.contains("is-done")) {
+          loader.classList.add("is-visible");
+        }
+      }, 350);
+      window.setTimeout(function () {
+        var loader = document.getElementById("hi-loader");
+        if (loader) loader.classList.add("is-done");
+      }, 6500);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

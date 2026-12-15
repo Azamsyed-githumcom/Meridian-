@@ -24,7 +24,7 @@ export function ProductGallery({
             style={{ objectFit: "cover", width: "100%", height: "100%" }}
           />
         ) : (
-          <span className="image-fallback">Northstar</span>
+          <span className="image-fallback">Hammer Industrial</span>
         )}
         {validImages && (
           <span className="gallery-counter">

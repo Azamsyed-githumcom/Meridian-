@@ -29,7 +29,7 @@ export function CartPage() {
                   return (
                     <article className="pd-cart-row" key={product.id}>
                       <Link to={`/products/${product.slug}`} className="pd-cart-row__media" aria-label={`View ${product.name}`}>
-                        {image ? <img src={image} alt={product.name} loading="lazy" /> : <span className="image-fallback">Northstar</span>}
+                        {image ? <img src={image} alt={product.name} loading="lazy" /> : <span className="image-fallback">Hammer Industrial</span>}
                       </Link>
                       <div className="pd-cart-row__body">
                         <span className="pd-cart-row__kicker">

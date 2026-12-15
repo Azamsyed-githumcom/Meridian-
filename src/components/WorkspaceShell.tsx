@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
 import { WorkspaceNav, type NavItem } from "./WorkspaceNav.js";
-import { ArrowUpRight, Mark } from "./Icons.js";
+import { ArrowUpRight } from "./Icons.js";
+import { BrandLogo } from "./BrandLogo.js";
 import { initials } from "@/utils/utils.js";
 import { api } from "@/utils/api.js";
 
@@ -32,8 +33,7 @@ export function WorkspaceShell({
       <a href="#main-content" className="skip-link">Skip to content</a>
       <aside className="workspace-rail">
         <Link to="/" className="workspace-brand">
-          <Mark className="brand-mark" />
-          <span>NORTHSTAR</span>
+          <BrandLogo variant="light" className="workspace-logo" />
         </Link>
         <div className="workspace-label">
           <span>{tone === "admin" ? "Parts administration" : "Supplier workspace"}</span>

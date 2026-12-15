@@ -30,7 +30,7 @@ export function ContactPage() {
   return (
     <div className="pg-page">
       <PageHero
-        eyebrow="Contact Northstar"
+        eyebrow="Contact Hammer Industrial"
         title={<>Let&apos;s start a <em>conversation.</em></>}
         intro="Ask about a part, a supply program or a project. Send a message and a parts specialist will respond with a practical answer — usually the same business day."
         crumbs={[{ label: "Contact" }]}

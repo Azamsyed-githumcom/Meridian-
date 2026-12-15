@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Outlet } from "react-router-dom";
+import { BrandLogo } from "@/components/BrandLogo.js";
 import { WorkspaceShell } from "@/components/WorkspaceShell.js";
 import { useAuth } from "@/hooks/auth.js";
 import type { NavItem } from "@/components/WorkspaceNav.js";
@@ -20,11 +22,19 @@ export function AdminLayout() {
   return (
     <WorkspaceShell
       tone="admin"
-      workspaceName="Northstar Administration"
+      workspaceName="Hammer Industrial Administration"
       workspaceNote={user?.email ?? ""}
       items={NAV_ITEMS}
     >
-      <Outlet />
+      <Suspense
+        fallback={
+          <div className="ns-route-loading" aria-live="polite" aria-label="Loading page">
+            <BrandLogo className="ns-route-loading__logo" />
+          </div>
+        }
+      >
+        <Outlet />
+      </Suspense>
     </WorkspaceShell>
   );
 }

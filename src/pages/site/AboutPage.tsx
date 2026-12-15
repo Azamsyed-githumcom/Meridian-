@@ -14,9 +14,9 @@ export function AboutPage() {
   return (
     <div className="pg-page">
       <PageHero
-        eyebrow="About Northstar"
+        eyebrow="About Hammer Industrial"
         title={<>A parts partner, <em>not just a supplier.</em></>}
-        intro="Northstar Industrial Parts & Supply helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support."
+        intro="Hammer Industrial helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support."
         image="https://images.pexels.com/photos/34891691/pexels-photo-34891691.jpeg?auto=compress&cs=tinysrgb&w=1200"
         imageAlt="Heavy equipment working on site"
         crumbs={[{ label: "Company", to: "/about" }, { label: "About us" }]}

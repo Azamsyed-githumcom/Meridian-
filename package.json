@@ -1,8 +1,8 @@
 {
-  "name": "meridian-marketplace",
+  "name": "hammer-industrial",
   "version": "3.0.0",
   "private": true,
-  "description": "Meridian Trade Index — standalone React and Vite frontend.",
+  "description": "Hammer Industrial - premium heavy equipment replacement parts marketplace.",
   "type": "module",
   "scripts": {
     "dev": "vite",

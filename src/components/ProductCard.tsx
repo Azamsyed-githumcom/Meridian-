@@ -25,7 +25,7 @@ export function ProductCard({
         {images[0] ? (
           <img src={images[0]} alt={product.name} loading={index < 4 ? "eager" : "lazy"} />
         ) : (
-          <span className="image-fallback">Northstar</span>
+          <span className="image-fallback">Hammer Industrial</span>
         )}
         <span className={`availability ${product.availability?.toLowerCase().replace("_", "-") ?? ""}`.trim()}>
           {availabilityLabel(product.availability)}

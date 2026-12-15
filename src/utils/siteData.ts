@@ -314,12 +314,12 @@ export const companyStats = [
 ];
 
 export const companyInfo = {
-  name: "Northstar Industrial Parts & Supply",
-  shortName: "Northstar",
+  name: "Hammer Industrial",
+  shortName: "Hammer Industrial",
   phone: "1 800 555 0148",
   phoneHref: "tel:18005550148",
-  email: "parts@northstarcomponents.ca",
-  emailHref: "mailto:parts@northstarcomponents.ca",
+  email: "parts@hammerindustrial.com",
+  emailHref: "mailto:parts@hammerindustrial.com",
   address: "Edmonton, Alberta, Canada",
   hours: "Mon–Fri, 7:00 AM – 6:00 PM MST",
 };

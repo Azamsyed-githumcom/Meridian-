@@ -5,10 +5,19 @@ import { AuthProvider } from "@/hooks/auth.js";
 import { CartProvider } from "@/hooks/cart.js";
 import { App } from "./App.js";
 
+import "./styles/fonts.css";
 import "./styles/globals.css";
 import "./styles/northstar.css";
 import "./styles/home.css";
 import "./styles/pages.css";
+import "./styles/brand.css";
+
+function dismissBootLoader() {
+  const loader = document.getElementById("hi-loader");
+  if (!loader) return;
+  loader.classList.add("is-done");
+  window.setTimeout(() => loader.remove(), 560);
+}
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -19,3 +28,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </BrowserRouter>
   </React.StrictMode>,
 );
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(dismissBootLoader);
+});

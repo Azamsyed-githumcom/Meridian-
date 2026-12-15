@@ -1,6 +1,6 @@
 /* ==========================================================================
    Public sub-page system
-   Builds on the Northstar design tokens (northstar.css) and homepage
+   Builds on the Hammer Industrial design tokens (northstar.css) and homepage
    primitives (home.css). Keeps every marketing page visually consistent.
    ========================================================================== */
 
@@ -1384,27 +1384,47 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: 42px;
   margin-left: 8px;
-  padding: 0 18px;
-  border-radius: 999px;
+  padding: 0 16px;
+  border: 1px solid var(--ns-orange);
+  border-radius: 4px;
   background: var(--ns-orange);
   color: #fff;
   font-family: var(--ns-body);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  transition: background 0.18s ease;
+  box-shadow: 0 2px 6px rgba(28, 27, 25, 0.12);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .ns-header-cta:hover {
+  transform: translateY(-1px);
+  border-color: var(--ns-orange-dark);
   background: var(--ns-orange-dark);
+  box-shadow: 0 4px 10px rgba(28, 27, 25, 0.16);
 }
 
-.ns-header-cta svg {
-  width: 15px;
-  height: 15px;
+.ns-header-cta:active {
+  transform: translateY(0);
+}
+
+.ns-header-cta:focus-visible {
+  outline: 2px solid var(--ns-ink);
+  outline-offset: 3px;
+}
+
+.ns-header-cta__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ns-header-cta__icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Mobile accordion */
