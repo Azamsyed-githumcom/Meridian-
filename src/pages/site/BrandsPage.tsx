@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ArrowUpRight, SearchIcon } from "@/components/Icons.js";
-import { Breadcrumbs, CtaBand, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { brands } from "@/utils/siteData.js";
 
 type BrandFilter = "All" | "Equipment" | "Component";
@@ -30,28 +30,13 @@ export function BrandsPage() {
 
   return (
     <div className="pg-page pg-page--brands">
-      <section className="pg-brand-hero">
-        <div className="ns-container pg-brand-hero__inner">
-          <div className="pg-brand-hero__copy">
-            <Breadcrumbs items={[{ label: "Brands" }]} />
-            <p className="ns-eyebrow ns-eyebrow--light"><span />Brand directory</p>
-            <h1 className="pg-brand-hero__title">
-              The right parts for <em>the names you run.</em>
-            </h1>
-            <p className="pg-brand-hero__intro">
-              Browse equipment and component brands we source for heavy-duty applications.
-              Ask our team to confirm fitment before you order.
-            </p>
-            <div className="pg-brand-hero__actions">
-              <a href="#brand-directory" className="ns-btn ns-btn--primary ns-btn--lg">
-                Explore brands <ArrowRight />
-              </a>
-              <Link to="/quote" className="ns-btn ns-btn--outline-light ns-btn--lg">
-                Request a quote
-              </Link>
-            </div>
-          </div>
-
+      <SiteHero
+        eyebrow="Brand directory"
+        title={<>The right parts for <em>the names you run.</em></>}
+        intro="Browse equipment and component brands we source for heavy-duty applications. Ask our team to confirm fitment before you order."
+        crumbs={[{ label: "Brands" }]}
+        asideLabel="Brand coverage overview"
+        aside={
           <div className="pg-brand-hero__panel" aria-hidden="true">
             <div className="pg-brand-hero__panel-head">
               <span>Brand coverage</span>
@@ -71,8 +56,15 @@ export function BrandsPage() {
               <span>{componentBrands.length} component brands</span>
             </div>
           </div>
-        </div>
-      </section>
+        }
+      >
+        <a href="#brand-directory" className="ns-btn ns-btn--primary ns-btn--lg">
+          Explore brands <ArrowRight />
+        </a>
+        <Link to="/quote" className="ns-btn ns-btn--outline-light ns-btn--lg">
+          Request a quote
+        </Link>
+      </SiteHero>
 
       <section className="pg-section pg-brand-directory" id="brand-directory">
         <div className="ns-container">

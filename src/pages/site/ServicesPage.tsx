@@ -1,20 +1,27 @@
 import { Link } from "react-router-dom";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, ArrowUpRight } from "@/components/Icons.js";
 import { services } from "@/utils/siteData.js";
 
 export function ServicesPage() {
   return (
     <div className="pg-page">
-      <PageHero
+      <SiteHero
         eyebrow="Services"
         title={<>Support beyond <em>the part.</em></>}
         intro="From urgent breakdown sourcing to planned maintenance support, our services are built around your equipment uptime. Whether you need one replacement or a managed program, we build the solution around your schedule."
+        image="/images/service-tools.webp"
+        imageAlt="Replacement bucket, teeth and wear parts laid out in a workshop"
+        badge={{
+          kicker: "End-to-end support",
+          title: "Sourcing to field repair",
+          text: "Fitment-checked, planned and delivered",
+        }}
         crumbs={[{ label: "Company", to: "/about" }, { label: "Services" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <Link to="/contact" className="ns-btn ns-btn--ghost ns-btn--lg">Talk to a specialist</Link>
-      </PageHero>
+        <Link to="/contact" className="ns-btn ns-btn--outline-light ns-btn--lg">Talk to a specialist</Link>
+      </SiteHero>
 
       <section className="pg-section">
         <div className="ns-container">
@@ -47,8 +54,8 @@ export function ServicesPage() {
           <div className="pg-split">
             <div className="pg-split__media">
               <img
-                src="/images/service-tools.webp"
-                alt="Field service and maintenance"
+                src="/images/hydraulics.webp"
+                alt="Hydraulic pumps and components on a workshop bench"
                 loading="lazy"
               />
             </div>

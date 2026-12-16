@@ -1,22 +1,29 @@
 import { Link } from "react-router-dom";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight } from "@/components/Icons.js";
 import { industries } from "@/utils/siteData.js";
 
 export function IndustriesPage() {
   return (
     <div className="pg-page pg-page--industries">
-      <PageHero
+      <SiteHero
         eyebrow="Industries served"
         title={<>One parts partner for <em>every tough environment.</em></>}
         intro="From mines and mills to fleets and treatment plants, we source fitment-checked components for the equipment your operation depends on."
         image="/images/industries/mining.webp"
-        imageAlt="Excavators working in an open-pit mining site"
+        imageAlt="Excavators and haul trucks working in an open-pit mine"
+        imageWidth={640}
+        imageHeight={420}
+        badge={{
+          kicker: "Sector coverage",
+          title: `${industries.length} industries served`,
+          text: "Mining, construction, marine, power & more",
+        }}
         crumbs={[{ label: "Industries" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <Link to="/machinery" className="ns-btn ns-btn--ghost ns-btn--lg">Explore machinery</Link>
-      </PageHero>
+        <Link to="/machinery" className="ns-btn ns-btn--outline-light ns-btn--lg">Explore machinery</Link>
+      </SiteHero>
 
       <section className="pg-section pg-industry-library">
         <div className="ns-container">

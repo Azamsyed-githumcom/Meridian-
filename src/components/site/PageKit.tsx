@@ -18,6 +18,108 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
   );
 }
 
+type HeroBadge = { kicker?: string; title: string; text?: string };
+type HeroStat = { value: string; label: string };
+
+export function SiteHero({
+  eyebrow,
+  title,
+  intro,
+  crumbs,
+  image,
+  imageAlt,
+  imageWidth = 1200,
+  imageHeight = 900,
+  badge,
+  aside,
+  asideLabel,
+  stats,
+  className = "",
+  children,
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  intro: string;
+  crumbs?: Crumb[];
+  image?: string;
+  imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  badge?: HeroBadge;
+  aside?: ReactNode;
+  asideLabel?: string;
+  stats?: HeroStat[];
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <section
+      className={[
+        "pg-shero",
+        aside ? "pg-shero--aside" : "",
+        stats?.length ? "pg-shero--has-footer" : "",
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <div className="ns-container">
+        <div className="pg-shero__inner">
+          <div className="pg-shero__copy">
+            {crumbs && <Breadcrumbs items={crumbs} />}
+            <p className="ns-eyebrow ns-eyebrow--light"><span />{eyebrow}</p>
+            <h1 className="pg-shero__title">{title}</h1>
+            <p className="pg-shero__intro">{intro}</p>
+            {children && <div className="pg-shero__actions">{children}</div>}
+          </div>
+
+          {aside ? (
+            <aside className="pg-shero__aside" aria-label={asideLabel}>
+              {aside}
+            </aside>
+          ) : image ? (
+            <div className="pg-shero__media">
+              <div className="pg-shero__frame">
+                <img
+                  src={image}
+                  alt={imageAlt ?? ""}
+                  width={imageWidth}
+                  height={imageHeight}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </div>
+              {badge && (
+                <div className="pg-shero__badge">
+                  {badge.kicker && (
+                    <span className="pg-shero__badge-kicker">{badge.kicker}</span>
+                  )}
+                  <strong>{badge.title}</strong>
+                  {badge.text && (
+                    <span className="pg-shero__badge-text">{badge.text}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {stats && stats.length > 0 && (
+          <div className="pg-shero__stats">
+            {stats.map((stat) => (
+              <div className="pg-shero__stat" key={stat.label}>
+                <strong>{stat.value}</strong>
+                <span>{stat.label}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function PageHero({
   eyebrow,
   title,

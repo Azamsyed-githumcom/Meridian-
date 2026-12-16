@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { PageHero, CtaBand } from "@/components/site/PageKit.js";
+import { SiteHero, CtaBand } from "@/components/site/PageKit.js";
 import { api, ApiError } from "@/utils/api.js";
 import { ArrowRight, MailIcon, MapPinIcon, PhoneIcon } from "@/components/Icons.js";
 import { Reveal } from "@/components/Reveal.js";
@@ -30,15 +30,22 @@ export function ContactPage() {
 
   return (
     <div className="pg-page pg-page--contact">
-      <PageHero
+      <SiteHero
         eyebrow="Contact Hammer Industrial"
         title={<>Let&apos;s start a <em>conversation.</em></>}
         intro="Ask about a part, a supply program or a project. Send a message and a parts specialist will respond with a practical answer — usually the same business day."
+        image="/images/hydraulics.webp"
+        imageAlt="Hydraulic pumps and replacement components ready for support"
+        badge={{
+          kicker: "Direct support",
+          title: "Same-day response",
+          text: "Fitment help, availability and quotes",
+        }}
         crumbs={[{ label: "Contact" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <a href={companyInfo.phoneHref} className="ns-btn ns-btn--ghost ns-btn--lg">Call {companyInfo.phone}</a>
-      </PageHero>
+        <a href={companyInfo.phoneHref} className="ns-btn ns-btn--outline-light ns-btn--lg">Call {companyInfo.phone}</a>
+      </SiteHero>
 
       <section className="pg-section pg-section--tint pg-contact-section">
         <div className="ns-container">

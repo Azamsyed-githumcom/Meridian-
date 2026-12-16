@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { api, ApiError } from "@/utils/api.js";
 import { ArrowRight, ArrowUpRight, MailIcon, PhoneIcon, WrenchIcon } from "@/components/Icons.js";
 import { companyInfo } from "@/utils/siteData.js";
@@ -57,15 +57,22 @@ export function CareersPage() {
 
   return (
     <div className="pg-page">
-      <PageHero
+      <SiteHero
         eyebrow="Careers"
         title={<>Build your career <em>with us.</em></>}
         intro="We are always looking for people who understand heavy equipment, care about customers and want to solve real problems. Join a team built around uptime and practical expertise."
+        image="/images/industries/mobile-equipment.webp"
+        imageAlt="Operator working in a heavy equipment loader on site"
+        badge={{
+          kicker: "Now hiring",
+          title: `${roles.length} open roles in Edmonton`,
+          text: "Plus general applications year-round",
+        }}
         crumbs={[{ label: "Company", to: "/about" }, { label: "Careers" }]}
       >
         <a href="#openings" className="ns-btn ns-btn--primary ns-btn--lg">View openings <ArrowRight /></a>
-        <a href={companyInfo.emailHref} className="ns-btn ns-btn--ghost ns-btn--lg">Introduce yourself</a>
-      </PageHero>
+        <a href={companyInfo.emailHref} className="ns-btn ns-btn--outline-light ns-btn--lg">Introduce yourself</a>
+      </SiteHero>
 
       <section className="pg-section">
         <div className="ns-container">

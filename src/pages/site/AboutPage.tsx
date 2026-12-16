@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { CheckIcon, CompassIcon, HeadsetIcon, ShieldCheck, TagIcon, ArrowRight } from "@/components/Icons.js";
 import { companyStats } from "@/utils/siteData.js";
 
@@ -13,17 +13,22 @@ const values = [
 export function AboutPage() {
   return (
     <div className="pg-page">
-      <PageHero
+      <SiteHero
         eyebrow="About Hammer Industrial"
         title={<>A parts partner, <em>not just a supplier.</em></>}
         intro="Hammer Industrial helps construction, mining, forestry and industrial crews reduce downtime with dependable replacement parts and practical technical support."
         image="/images/ground-engaging.webp"
-        imageAlt="Heavy equipment working on site"
+        imageAlt="Excavator digging on a heavy equipment worksite"
+        badge={{
+          kicker: "Edmonton, Alberta",
+          title: "Shipping Canada-wide",
+          text: "Export support across 50+ global markets",
+        }}
         crumbs={[{ label: "Company", to: "/about" }, { label: "About us" }]}
       >
         <Link to="/services" className="ns-btn ns-btn--primary ns-btn--lg">Explore services <ArrowRight /></Link>
-        <Link to="/contact" className="ns-btn ns-btn--ghost ns-btn--lg">Talk to us</Link>
-      </PageHero>
+        <Link to="/contact" className="ns-btn ns-btn--outline-light ns-btn--lg">Talk to us</Link>
+      </SiteHero>
 
       <section className="pg-section">
         <div className="ns-container">
