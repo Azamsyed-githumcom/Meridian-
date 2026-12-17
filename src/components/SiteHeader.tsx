@@ -5,6 +5,7 @@ import { useCart } from "@/hooks/cart.js";
 import { api } from "@/utils/api.js";
 import { companyInfo, siteNav } from "@/utils/siteData.js";
 import { BrandLogo } from "./BrandLogo.js";
+import { AccountMenu } from "./AccountMenu.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -15,7 +16,6 @@ import {
   MailIcon,
   MenuIcon,
   PhoneIcon,
-  ProfileIcon,
   SearchIcon,
 } from "./Icons.js";
 
@@ -224,13 +224,7 @@ export function SiteHeader() {
           </nav>
 
           <div className="ns-actions">
-            <Link
-              to={user ? workspaceHref : "/login"}
-              className="ns-icon-btn ns-icon-btn--account"
-              aria-label={user ? "Account" : "Sign in"}
-            >
-              <ProfileIcon />
-            </Link>
+            <AccountMenu onOpen={() => setMenuOpen(false)} />
 
             <Link
               to="/cart"

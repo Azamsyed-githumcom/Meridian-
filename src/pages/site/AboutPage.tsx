@@ -27,7 +27,7 @@ export function AboutPage() {
         crumbs={[{ label: "Company", to: "/about" }, { label: "About us" }]}
       >
         <Link to="/services" className="ns-btn ns-btn--primary ns-btn--lg">Explore services <ArrowRight /></Link>
-        <Link to="/contact" className="ns-btn ns-btn--outline-light ns-btn--lg">Talk to us</Link>
+        <Link to="/contact" className="ns-btn ns-btn--ghost ns-btn--lg">Talk to us</Link>
       </SiteHero>
 
       <section className="pg-section">

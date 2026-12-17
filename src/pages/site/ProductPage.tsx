@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "@/utils/api.js";
 import { CategoryGallery, type GalleryEntry } from "@/components/CategoryGallery.js";
-import { ProductCard } from "@/components/ProductCard.js";
 import { QuantityStepper } from "@/components/QuantityStepper.js";
-import { Breadcrumbs, SectionHead } from "@/components/site/PageKit.js";
+import { Breadcrumbs } from "@/components/site/PageKit.js";
 import { ArrowRight, CartIcon, CheckIcon } from "@/components/Icons.js";
 import { formatPrice, parseJson, type SpecItem } from "@/utils/utils.js";
 import type { Product } from "@/utils/types.js";
@@ -115,20 +114,13 @@ export function ProductPage() {
     );
   }
 
-  const { product: initialProduct, related } = data;
+  const { product: initialProduct } = data;
   const activeEntry = galleryEntries[activeIndex] ?? galleryEntries[0];
   const product = activeEntry?.product ?? initialProduct;
   const specs = parseJson<SpecItem[]>(product.specifications, []);
   const categoryHref = `/products/category/${product.category.slug}`;
   const quoteHref = `/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}&machine=${encodeURIComponent(product.equipmentModel ?? "")}`;
   const hasPrice = product.price > 0;
-
-  const categoryPool = [initialProduct, ...related].filter(
-    (item, index, list) =>
-      item.category.id === initialProduct.category.id &&
-      list.findIndex((entry) => entry.id === item.id) === index,
-  );
-  const activeRelated = categoryPool.filter((item) => item.id !== product.id).slice(0, 4);
 
   const selectProduct = (index: number) => {
     setActiveIndex(index);
@@ -256,20 +248,6 @@ export function ProductPage() {
           </aside>
         </section>
 
-        {activeRelated.length > 0 && (
-          <section className="pd-related">
-            <SectionHead
-              eyebrow="Related parts"
-              title={<>Also in <em>{product.category.name}</em></>}
-              link={{ to: categoryHref, label: "See all" }}
-            />
-            <div className="pg-product-grid">
-              {activeRelated.map((item, index) => (
-                <ProductCard key={item.id} product={item} index={index} />
-              ))}
-            </div>
-          </section>
-        )}
       </div>
     </div>
   );

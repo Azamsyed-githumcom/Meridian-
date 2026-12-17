@@ -29,12 +29,35 @@ function supplierSession(seed = suppliers[0]): SessionUser {
 
 function productList(path: URL) {
   let items = [...products];
-  const q = path.searchParams.get("q")?.toLowerCase();
+  const q = path.searchParams.get("q")?.trim().toLowerCase();
   const category = path.searchParams.get("category");
   const manufacturer = path.searchParams.get("manufacturer");
   const brand = path.searchParams.get("brand");
   const availability = path.searchParams.get("availability");
-  if (q) items = items.filter((item) => `${item.name} ${item.summary} ${item.description} ${item.partNumber} ${item.manufacturer} ${item.equipmentBrand} ${item.equipmentModel} ${item.partType}`.toLowerCase().includes(q));
+  if (q) {
+    const terms = q.split(/\s+/).filter(Boolean);
+    const compactQuery = q.replace(/[^a-z0-9]+/g, "");
+    items = items.filter((item) => {
+      const haystack = [
+        item.name,
+        item.summary,
+        item.description,
+        item.partNumber,
+        item.manufacturer,
+        item.equipmentBrand,
+        item.equipmentModel,
+        item.partType,
+        item.category?.name,
+        item.category?.description,
+        item.supplier?.company,
+        item.supplier?.name,
+        item.supplier?.supplierProfile?.companyName,
+      ].filter(Boolean).join(" ").toLowerCase();
+      if (terms.every((term) => haystack.includes(term))) return true;
+      if (compactQuery) return haystack.replace(/[^a-z0-9]+/g, "").includes(compactQuery);
+      return false;
+    });
+  }
   if (category) items = items.filter((item) => item.category.slug === category);
   if (manufacturer) items = items.filter((item) => item.manufacturer === manufacturer);
   if (brand) items = items.filter((item) => item.equipmentBrand === brand);
@@ -43,9 +66,16 @@ function productList(path: URL) {
   if (sort === "price-asc") items.sort((a, b) => a.price - b.price);
   if (sort === "price-desc") items.sort((a, b) => b.price - a.price);
   if (sort === "name") items.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "part-number") items.sort((a, b) => (a.partNumber ?? "").localeCompare(b.partNumber ?? ""));
+  if (sort === "views") items.sort((a, b) => b.views - a.views);
+  if (sort === "availability") {
+    const order = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
+    items.sort((a, b) => order[a.availability ?? "ON_REQUEST"] - order[b.availability ?? "ON_REQUEST"]);
+  }
   if (sort === "featured") items.sort((a, b) => Number(b.featured) - Number(a.featured));
   const page = Math.max(1, Number(path.searchParams.get("page")) || 1);
-  const pageSize = 12;
+  const requestedLimit = Math.floor(Number(path.searchParams.get("limit")));
+  const pageSize = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(60, requestedLimit) : 24;
   return { products: items.slice((page - 1) * pageSize, page * pageSize), total: items.length, page, totalPages: Math.max(1, Math.ceil(items.length / pageSize)), categories, manufacturers: [...new Set(products.map((item) => item.manufacturer).filter(Boolean))], brands: [...new Set(products.map((item) => item.equipmentBrand).filter(Boolean))] };
 }
 
@@ -54,6 +84,7 @@ async function request<T>(method: string, rawPath: string, body?: unknown): Prom
   const route = path.pathname; const user = getSession(); const data = asRecord(body);
   if (route === "/auth/me") return { user } as T;
   if (route === "/auth/logout") { setSession(null); return { status: "ok" } as T; }
+  if (route === "/auth/google") { const next = { ...buyerUser, supplierProfile: null }; setSession(next); return { status: "success", redirect: "/account" } as T; }
   if (route === "/auth/login" || route === "/auth/register") {
     const email = (data.email || "").toLowerCase();
     const next = email === adminUser.email ? { ...adminUser, supplierProfile: null } : email.includes("freja") || email.includes("supplier") ? supplierSession() : { ...buyerUser, name: data.name || buyerUser.name, email: data.email || buyerUser.email, company: data.company || buyerUser.company, supplierProfile: null };
@@ -69,7 +100,7 @@ async function request<T>(method: string, rawPath: string, body?: unknown): Prom
   if (route.startsWith("/products/")) { const product = productBySlug(route.split("/").pop()!); return product ? { product, related: products.filter((item) => item.categoryId === product.categoryId && item.id !== product.id).slice(0, 4) } as T : fail(404, "Product not found"); }
   if (route === "/inquiries/buyer") return { inquiries: getInquiries() } as T;
   if (route === "/inquiries/supplier") return { inquiries: getInquiries() } as T;
-  if (route === "/inquiries" && method === "POST") { const attachment = body instanceof FormData ? body.get("attachment") : null; const inquiry: Inquiry = { id: `quote-${Date.now()}`, productId: data.productId, buyerId: user?.id ?? "guest", supplierId: data.supplierId, name: data.name || user?.name || "Visitor", email: data.email || user?.email || "", company: data.company || null, quantity: Number(data.quantity) || null, message: data.message || "", partNumber: data.partNumber || null, attachmentName: attachment instanceof File && attachment.name ? attachment.name : null, status: "NEW", createdAt: new Date().toISOString() }; setInquiries([inquiry, ...getInquiries()]); return { status: "success", message: "Quote request received. A parts specialist will respond shortly." } as T; }
+  if (route === "/inquiries" && method === "POST") { const attachment = body instanceof FormData ? body.get("attachment") : null; const inquiry: Inquiry = { id: `quote-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, productId: data.productId, buyerId: user?.id ?? "guest", supplierId: data.supplierId, name: data.name || user?.name || "Visitor", email: data.email || user?.email || "", company: data.company || null, phone: data.phone || null, quantity: Number(data.quantity) || null, message: data.message || "", partNumber: data.partNumber || null, deliveryLocation: data.deliveryLocation || null, timeline: data.timeline || null, partPreference: data.partPreference || null, shippingMethod: data.shippingMethod || null, productNote: data.productNote || null, requestNotes: data.requestNotes || null, quoteRef: data.quoteRef || null, attachmentName: attachment instanceof File && attachment.name ? attachment.name : null, status: "NEW", createdAt: new Date().toISOString() }; setInquiries([inquiry, ...getInquiries()]); return { status: "success", message: "Quote request received. A parts specialist will respond shortly." } as T; }
   if (route === "/dashboard/overview") return { metrics: { products: user?.supplierProfile?.user.products.length ?? 0, pending: 0, inquiries: getInquiries().length, views: 1234 }, products: user?.supplierProfile?.user.products ?? [], inquiries: getInquiries() } as T;
   if (route === "/dashboard/profile") return { profile: user?.supplierProfile ?? null } as T;
   if (route === "/admin/overview") { const timestamp = new Date().toISOString(); return { pendingCount: 4, approvedCount: products.length, supplierCount: suppliers.length, buyerCount: 12, pending: products.slice(0, 4), activity: [{ id: "activity-1", type: "QUOTE", message: "New quote request received from a fleet operator.", actorId: null, productId: null, createdAt: timestamp }, { id: "activity-2", type: "INVENTORY", message: "Inventory updated for K3V112DTP hydraulic pump.", actorId: null, productId: null, createdAt: timestamp }] } as T; }

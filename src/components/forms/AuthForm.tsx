@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "@/utils/api.js";
 import { useAuth } from "@/hooks/auth.js";
 import { FieldError } from "./FieldError.js";
-import { ArrowRight } from "../Icons.js";
+import { ArrowRight, EyeIcon, EyeOffIcon, GoogleIcon } from "../Icons.js";
 import type { ApiState } from "@/utils/types.js";
 
 export function AuthForm({
@@ -20,6 +20,32 @@ export function AuthForm({
   const [role, setRole] = useState<"BUYER" | "SUPPLIER">(defaultRole);
   const [state, setState] = useState<ApiState>({ status: "idle" });
   const [pending, setPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const handleGoogle = async () => {
+    setGooglePending(true);
+    setState({ status: "idle" });
+    try {
+      const res = await api.post<{ status: string; redirect: string }>("/auth/google");
+      await refresh();
+      const dest =
+        nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : res.redirect;
+      navigate(dest);
+    } catch (err) {
+      setState({
+        status: "error",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "Google sign-in is unavailable right now. Please use your email and password.",
+      });
+    } finally {
+      setGooglePending(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -52,6 +78,18 @@ export function AuthForm({
 
   return (
     <form onSubmit={handleSubmit} className="auth-form">
+      <button
+        type="button"
+        className="auth-oauth__btn"
+        onClick={handleGoogle}
+        disabled={googlePending}
+        aria-busy={googlePending}
+      >
+        <GoogleIcon />
+        {googlePending ? "Connecting to Google…" : "Continue with Google"}
+      </button>
+      <div className="auth-oauth__divider"><span>or continue with email</span></div>
+
       {state.message && (
         <div className={`form-message ${state.status}`} role="status">
           {state.message}
@@ -122,14 +160,25 @@ export function AuthForm({
 
       <label className="field">
         <span>Password</span>
-        <input
-          name="password"
-          type="password"
-          autoComplete={mode === "login" ? "current-password" : "new-password"}
-          placeholder={mode === "login" ? "Your password" : "At least 8 characters"}
-          minLength={mode === "register" ? 8 : undefined}
-          required
-        />
+        <div className="auth-password">
+          <input
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            placeholder={mode === "login" ? "Your password" : "At least 8 characters"}
+            minLength={mode === "register" ? 8 : undefined}
+            required
+          />
+          <button
+            type="button"
+            className="auth-password__toggle"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+          >
+            {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+          </button>
+        </div>
         <FieldError errors={state.errors?.password} />
       </label>
 
@@ -142,10 +191,15 @@ export function AuthForm({
 
       <p className="auth-switch">
         {mode === "login" ? (
-          <>New to Hammer Industrial? <Link to="/register">Create an account</Link></>
+          <>New to Hammer Industrial? <Link to={`/register${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""}`}>Create an account</Link></>
         ) : (
-          <>Already registered? <Link to="/login">Sign in</Link></>
+          <>Already registered? <Link to={`/login${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""}`}>Sign in</Link></>
         )}
+      </p>
+
+      <p className="auth-terms">
+        By continuing, you agree to our <Link to="/terms">Terms</Link> and{" "}
+        <Link to="/privacy">Privacy Policy</Link>.
       </p>
     </form>
   );

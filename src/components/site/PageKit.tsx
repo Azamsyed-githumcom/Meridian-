@@ -67,7 +67,7 @@ export function SiteHero({
         <div className="pg-shero__inner">
           <div className="pg-shero__copy">
             {crumbs && <Breadcrumbs items={crumbs} />}
-            <p className="ns-eyebrow ns-eyebrow--light"><span />{eyebrow}</p>
+            <p className="ns-eyebrow"><span />{eyebrow}</p>
             <h1 className="pg-shero__title">{title}</h1>
             <p className="pg-shero__intro">{intro}</p>
             {children && <div className="pg-shero__actions">{children}</div>}

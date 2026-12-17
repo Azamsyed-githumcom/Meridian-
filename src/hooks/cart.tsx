@@ -10,6 +10,7 @@ type CartContextValue = {
   add: (product: Product, quantity?: number) => void;
   remove: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
+  clear: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -70,6 +71,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setItems((current) =>
           current.map((item) => (item.product.id === id ? { ...item, quantity: clamp(quantity) } : item)),
         ),
+      clear: () => setItems([]),
     };
   }, [items]);
 

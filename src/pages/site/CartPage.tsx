@@ -1,90 +1,171 @@
 import { Link } from "react-router-dom";
-import { CtaBand, PageHero } from "@/components/site/PageKit.js";
+import { Breadcrumbs } from "@/components/site/PageKit.js";
 import { QuantityStepper } from "@/components/QuantityStepper.js";
-import { ArrowRight } from "@/components/Icons.js";
+import { ArrowRight, CartIcon, CheckIcon, HeadsetIcon, ShieldCheck } from "@/components/Icons.js";
 import { useCart } from "@/hooks/cart.js";
 import { formatPrice, parseJson } from "@/utils/utils.js";
+import { productCategories } from "@/utils/siteData.js";
+import type { Product } from "@/utils/types.js";
+
+const availabilityLabel = (availability?: Product["availability"]) =>
+  availability === "IN_STOCK" ? "In stock" : availability === "LIMITED" ? "Limited stock" : availability === "ON_REQUEST" ? "On request" : "";
+
+const availabilityTone = (availability?: Product["availability"]) =>
+  availability === "IN_STOCK" ? "stock" : availability === "LIMITED" ? "limited" : "request";
 
 export function CartPage() {
   const { items, count, remove, setQuantity } = useCart();
+  const pricedItems = items.filter(({ product }) => product.price > 0);
+  const allPriced = items.length > 0 && pricedItems.length === items.length;
+  const pricedTotal = pricedItems.reduce((total, { product, quantity }) => total + product.price * quantity, 0);
+  const currency = pricedItems[0]?.product.currency ?? "CAD";
 
   return (
-    <div className="pg-page">
-      <PageHero
-        eyebrow="Cart"
-        title={<>Your parts <em>cart.</em></>}
-        intro="Keep parts together while you compare fitment, then send the list to a specialist for confirmed availability and pricing."
-        crumbs={[{ label: "Cart" }]}
-      >
-        <Link to="/products" className="ns-btn ns-btn--ghost ns-btn--lg">Continue shopping</Link>
-      </PageHero>
+    <div className="cart-v2">
+      <div className="ns-container">
+        <div className="cart-v2__top">
+          <div className="cart-v2__heading">
+            <Breadcrumbs items={[{ label: "Cart" }]} />
+            <p className="ns-eyebrow"><span />Cart</p>
+            <h1>Your parts <em>list.</em></h1>
+            <p className="cart-v2__intro">
+              Review your selected parts, adjust quantities, then send the list to a parts specialist for confirmed fitment, availability and pricing.
+            </p>
+          </div>
 
-      <section className="pg-section pg-section--tight">
-        <div className="ns-container">
-          {items.length ? (
-            <div className="pd-cart">
-              <div className="pd-cart__list">
+          <ol className="cart-v2__steps" aria-label="Request progress">
+            <li className="is-active">
+              <span>01</span>
+              <div><strong>Cart</strong><small>Review parts</small></div>
+            </li>
+            <li>
+              <span>02</span>
+              <div><strong>Request quote</strong><small>Confirm fitment</small></div>
+            </li>
+            <li>
+              <span>03</span>
+              <div><strong>Confirmation</strong><small>We respond</small></div>
+            </li>
+          </ol>
+        </div>
+
+        {items.length ? (
+          <div className="cart-v2__layout">
+            <div className="cart-v2__main">
+              <div className="cart-v2__list-head">
+                <div>
+                  <h2>Selected parts</h2>
+                  <p>{items.length} line item{items.length === 1 ? "" : "s"} · {count} unit{count === 1 ? "" : "s"}</p>
+                </div>
+                <Link to="/products/all" className="cart-v2__add-link">Add more parts <ArrowRight /></Link>
+              </div>
+
+              <div className="cart-v2__list">
                 {items.map(({ product, quantity }) => {
                   const image = parseJson<string[]>(product.images, [])[0];
+                  const lineTotal = product.price > 0 ? product.price * quantity : null;
+                  const stockLabel = availabilityLabel(product.availability);
+
                   return (
-                    <article className="pd-cart-row" key={product.id}>
-                      <Link to={`/products/${product.slug}`} className="pd-cart-row__media" aria-label={`View ${product.name}`}>
+                    <article className="cart-v2__item" key={product.id}>
+                      <Link to={`/products/${product.slug}`} className="cart-v2__media" aria-label={`View ${product.name}`}>
                         {image ? <img src={image} alt={product.name} loading="lazy" /> : <span className="image-fallback">Hammer Industrial</span>}
                       </Link>
-                      <div className="pd-cart-row__body">
-                        <span className="pd-cart-row__kicker">
+
+                      <div className="cart-v2__info">
+                        <span className="cart-v2__kicker">
                           {product.category.name}
                           {product.partNumber ? ` · ${product.partNumber}` : ""}
                         </span>
                         <h3><Link to={`/products/${product.slug}`}>{product.name}</Link></h3>
-                        <p>{product.equipmentBrand ?? "Various"} · {product.equipmentModel ?? "Confirm fitment"}</p>
+                        <div className="cart-v2__meta">
+                          <span>{product.equipmentBrand ?? "Various"} · {product.equipmentModel ?? "Confirm fitment"}</span>
+                          {stockLabel && (
+                            <span className={`cart-v2__stock cart-v2__stock--${availabilityTone(product.availability)}`}>{stockLabel}</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="pd-cart-row__side">
+
+                      <div className="cart-v2__qty">
+                        <span className="cart-v2__label">Quantity</span>
                         <QuantityStepper
                           value={quantity}
                           onChange={(value) => setQuantity(product.id, value)}
                           label={`Quantity for ${product.name}`}
                         />
-                        <span className="pd-cart-row__price">
-                          {product.price > 0 ? formatPrice(product.price * quantity, product.currency) : "Price on request"}
-                        </span>
-                        <button type="button" className="pd-cart-row__remove" onClick={() => remove(product.id)}>
+                        <button type="button" className="cart-v2__remove" onClick={() => remove(product.id)}>
                           Remove
                         </button>
+                      </div>
+
+                      <div className="cart-v2__price">
+                        <span className="cart-v2__label">Subtotal</span>
+                        <strong>{lineTotal !== null ? formatPrice(lineTotal, product.currency) : "Price on request"}</strong>
+                        <small>{product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}</small>
                       </div>
                     </article>
                   );
                 })}
               </div>
-
-              <aside className="pd-cart-summary">
-                <h2>Quote summary</h2>
-                <div className="pd-cart-summary__row"><span>Items</span><strong>{count}</strong></div>
-                <div className="pd-cart-summary__row"><span>Pricing</span><strong>On request</strong></div>
-                <p>Send this list to our team for confirmed fitment, lead times and pricing.</p>
-                <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-                <Link to="/products" className="ns-btn ns-btn--ghost">Continue shopping</Link>
-              </aside>
             </div>
-          ) : (
-            <div className="pg-empty">
-              <h2>Your cart is empty.</h2>
-              <p>Browse categories and add parts to build a quote request, or send us a part number directly.</p>
-              <div className="pg-empty__actions">
-                <Link to="/products" className="ns-btn ns-btn--primary">Browse products <ArrowRight /></Link>
-                <Link to="/quote" className="ns-btn ns-btn--ghost">Request a quote</Link>
+
+            <aside className="cart-v2__summary" aria-label="Quote summary">
+              <div className="cart-v2__summary-head">
+                <span className="cart-v2__summary-eyebrow">Next step</span>
+                <h2>Quote summary</h2>
+              </div>
+
+              <div className="cart-v2__rows">
+                <div className="cart-v2__row"><span>Line items</span><strong>{items.length}</strong></div>
+                <div className="cart-v2__row"><span>Total quantity</span><strong>{count}</strong></div>
+                <div className="cart-v2__row cart-v2__row--total">
+                  <span>Estimated subtotal</span>
+                  <strong>{allPriced ? formatPrice(pricedTotal, currency) : "On request"}</strong>
+                </div>
+              </div>
+
+              <p className="cart-v2__note">
+                Submit your list and a parts specialist will confirm fitment, availability, lead times and final pricing before you order.
+              </p>
+
+              <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
+              <Link to="/products" className="ns-btn ns-btn--ghost">Continue shopping</Link>
+
+              <ul className="cart-v2__trust">
+                <li><ShieldCheck /><span><strong>Fitment checked</strong> before dispatch</span></li>
+                <li><CheckIcon /><span><strong>No payment online</strong> — quote first</span></li>
+                <li><HeadsetIcon /><span><strong>Specialist support</strong> within 1 business day</span></li>
+              </ul>
+            </aside>
+          </div>
+        ) : (
+          <div className="cart-v2__empty">
+            <span className="cart-v2__empty-icon"><CartIcon /></span>
+            <p className="ns-eyebrow"><span />Your cart</p>
+            <h2>Your parts list is <em>empty.</em></h2>
+            <p>
+              Browse the catalogue and add parts to build a quote request — or send us a part number directly and our sourcing team will locate it for you.
+            </p>
+            <div className="cart-v2__empty-actions">
+              <Link to="/products" className="ns-btn ns-btn--primary ns-btn--lg">Browse products <ArrowRight /></Link>
+              <Link to="/quote" className="ns-btn ns-btn--ghost ns-btn--lg">Request a quote</Link>
+            </div>
+
+            <div className="cart-v2__cats">
+              <span>Shop by category</span>
+              <div className="cart-v2__cat-grid">
+                {productCategories.map((category) => (
+                  <Link key={category.slug} to={`/products/category/${category.slug}`} className="cart-v2__cat">
+                    <category.icon />
+                    <span>{category.name}</span>
+                    <ArrowRight />
+                  </Link>
+                ))}
               </div>
             </div>
-          )}
-        </div>
-      </section>
-
-      <CtaBand
-        title={<>Ready to confirm <em>fitment?</em></>}
-        intro="Send your machine model and serial number with your list. A specialist will confirm compatibility, availability and pricing."
-        primary={{ to: "/quote", label: "Request a quote" }}
-        secondary={{ to: "/products/all", label: "Explore all products" }}
-      />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

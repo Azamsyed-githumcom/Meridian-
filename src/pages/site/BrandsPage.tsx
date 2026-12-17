@@ -61,7 +61,7 @@ export function BrandsPage() {
         <a href="#brand-directory" className="ns-btn ns-btn--primary ns-btn--lg">
           Explore brands <ArrowRight />
         </a>
-        <Link to="/quote" className="ns-btn ns-btn--outline-light ns-btn--lg">
+        <Link to="/quote" className="ns-btn ns-btn--ghost ns-btn--lg">
           Request a quote
         </Link>
       </SiteHero>

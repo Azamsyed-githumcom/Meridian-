@@ -20,7 +20,7 @@ export function ServicesPage() {
         crumbs={[{ label: "Company", to: "/about" }, { label: "Services" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <Link to="/contact" className="ns-btn ns-btn--outline-light ns-btn--lg">Talk to a specialist</Link>
+        <Link to="/contact" className="ns-btn ns-btn--ghost ns-btn--lg">Talk to a specialist</Link>
       </SiteHero>
 
       <section className="pg-section">

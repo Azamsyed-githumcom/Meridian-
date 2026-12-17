@@ -71,7 +71,7 @@ export function CareersPage() {
         crumbs={[{ label: "Company", to: "/about" }, { label: "Careers" }]}
       >
         <a href="#openings" className="ns-btn ns-btn--primary ns-btn--lg">View openings <ArrowRight /></a>
-        <a href={companyInfo.emailHref} className="ns-btn ns-btn--outline-light ns-btn--lg">Introduce yourself</a>
+        <a href={companyInfo.emailHref} className="ns-btn ns-btn--ghost ns-btn--lg">Introduce yourself</a>
       </SiteHero>
 
       <section className="pg-section">

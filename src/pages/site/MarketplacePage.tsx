@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/utils/api.js";
 import { ProductCard } from "@/components/ProductCard.js";
-import { CtaBand, PageHero } from "@/components/site/PageKit.js";
+import { CtaBand, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, SearchIcon } from "@/components/Icons.js";
 import type { Product, Category } from "@/utils/types.js";
+
+const PAGE_SIZE = 24;
 
 type PartsData = {
   products: Product[];
@@ -16,9 +18,19 @@ type PartsData = {
   brands: string[];
 };
 
+type PartsMeta = Omit<PartsData, "products">;
+
 export function MarketplacePage() {
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState<PartsData | null>(null);
+  const [items, setItems] = useState<Product[]>([]);
+  const [meta, setMeta] = useState<PartsMeta | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [searchInput, setSearchInput] = useState(params.get("q") ?? "");
+  const [retryKey, setRetryKey] = useState(0);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const requestRef = useRef(0);
 
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "";
@@ -27,13 +39,89 @@ export function MarketplacePage() {
   const availability = params.get("availability") ?? "";
   const sort = params.get("sort") ?? "featured";
 
-  useEffect(() => {
-    let active = true;
-    api.get<PartsData>(`/products?${params.toString()}`)
-      .then((next) => { if (active) setData(next); })
-      .catch(console.error);
-    return () => { active = false; };
+  const filterQuery = useMemo(() => {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    return next.toString();
   }, [params]);
+
+  useEffect(() => {
+    setSearchInput(q);
+  }, [q]);
+
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const trimmed = searchInput.trim();
+      if (trimmed === q) return;
+      const next = new URLSearchParams(params);
+      if (trimmed) next.set("q", trimmed);
+      else next.delete("q");
+      next.delete("page");
+      setParams(next, { replace: true });
+    }, 350);
+    return () => window.clearTimeout(handle);
+  }, [searchInput, q, params, setParams]);
+
+  useEffect(() => {
+    const requestId = ++requestRef.current;
+    const query = new URLSearchParams(filterQuery);
+    query.set("page", "1");
+    query.set("limit", String(PAGE_SIZE));
+    setLoading(true);
+    setLoadingMore(false);
+    setFailed(false);
+    api.get<PartsData>(`/products?${query.toString()}`)
+      .then((next) => {
+        if (requestId !== requestRef.current) return;
+        setMeta(next);
+        setItems(next.products);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error(error);
+        if (requestId !== requestRef.current) return;
+        setItems([]);
+        setFailed(true);
+        setLoading(false);
+      });
+  }, [filterQuery, retryKey]);
+
+  const hasMore = Boolean(meta && meta.page < meta.totalPages);
+
+  const loadMore = useCallback(async () => {
+    if (!meta || loading || loadingMore || !hasMore) return;
+    const requestId = requestRef.current;
+    setLoadingMore(true);
+    try {
+      const query = new URLSearchParams(filterQuery);
+      query.set("page", String(meta.page + 1));
+      query.set("limit", String(PAGE_SIZE));
+      const next = await api.get<PartsData>(`/products?${query.toString()}`);
+      if (requestId !== requestRef.current) return;
+      setItems((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        return [...previous, ...next.products.filter((item) => !seen.has(item.id))];
+      });
+      setMeta((previous) => previous ? { ...previous, page: next.page, total: next.total, totalPages: next.totalPages } : next);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      if (requestId === requestRef.current) setLoadingMore(false);
+    }
+  }, [filterQuery, hasMore, loading, loadingMore, meta]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void loadMore();
+      },
+      { rootMargin: "240px 0px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore]);
 
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -44,131 +132,155 @@ export function MarketplacePage() {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    update({ q: String(form.get("q") ?? "").trim() });
-  };
-
-  const clear = () => setParams(new URLSearchParams(), { replace: true });
-  const hasFilters = Boolean(q || category || manufacturer || brand || availability);
-  const goToPage = (page: number) => {
     const next = new URLSearchParams(params);
-    next.set("page", String(page));
+    const trimmed = searchInput.trim();
+    if (trimmed) next.set("q", trimmed);
+    else next.delete("q");
+    next.delete("page");
     setParams(next);
   };
 
+  const clearSearch = () => {
+    setSearchInput("");
+    update({ q: "" });
+  };
+
+  const clear = () => {
+    setSearchInput("");
+    setParams(new URLSearchParams(), { replace: true });
+  };
+
+  const hasFilters = Boolean(q || category || manufacturer || brand || availability);
+
   return (
     <div className="pg-page">
-      <PageHero
+      <SiteHero
         eyebrow="All parts"
         title={<>The full <em>catalogue.</em></>}
-        intro="Search every replacement part by number, description, manufacturer or equipment model. Confirmed fitment is only a quote away."
+        intro="Search every replacement part by product name, part number, manufacturer or supplier company. Confirmed fitment is only a quote away."
+        image="/images/hero-desktop.webp"
+        imageAlt="Hammer Industrial replacement parts catalogue"
+        badge={{
+          kicker: "Full catalogue",
+          title: "OEM & aftermarket parts",
+          text: "Excavator, dozer and loader components ready to quote.",
+        }}
         crumbs={[{ label: "Products", to: "/products" }, { label: "All parts" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
         <Link to="/products" className="ns-btn ns-btn--ghost ns-btn--lg">Browse categories</Link>
-      </PageHero>
+      </SiteHero>
 
       <section className="pg-section pg-section--tight">
         <div className="ns-container">
-          <div className="pg-cat-toolbar">
-            <form className="pg-cat-search" onSubmit={submit} role="search">
+          <div className="pg-catalog-panel">
+            <form className="pg-catalog-search" onSubmit={submit} role="search">
               <SearchIcon />
               <input
-                key={q}
                 name="q"
-                defaultValue={q}
-                placeholder="Part number, description, manufacturer or equipment model"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search by product name, part number or company…"
                 aria-label="Search all products"
+                autoComplete="off"
               />
+              {searchInput && (
+                <button type="button" className="pg-catalog-clear-input" onClick={clearSearch} aria-label="Clear search">&times;</button>
+              )}
               <button type="submit" className="ns-btn ns-btn--primary">Search</button>
             </form>
-            <label className="pg-cat-sort">
-              Sort
-              <select value={sort} onChange={(event) => update({ sort: event.target.value })}>
-                <option value="featured">Featured</option>
-                <option value="name">Name (A–Z)</option>
-              </select>
-            </label>
+
+            <div className="pg-catalog-filters">
+              <label>
+                Category
+                <select value={category} onChange={(event) => update({ category: event.target.value })}>
+                  <option value="">All categories</option>
+                  {(meta?.categories ?? []).map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Manufacturer
+                <select value={manufacturer} onChange={(event) => update({ manufacturer: event.target.value })}>
+                  <option value="">All manufacturers</option>
+                  {(meta?.manufacturers ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <label>
+                Equipment brand
+                <select value={brand} onChange={(event) => update({ brand: event.target.value })}>
+                  <option value="">All brands</option>
+                  {(meta?.brands ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                </select>
+              </label>
+              <label>
+                Availability
+                <select value={availability} onChange={(event) => update({ availability: event.target.value })}>
+                  <option value="">Any availability</option>
+                  <option value="IN_STOCK">In stock</option>
+                  <option value="LIMITED">Limited stock</option>
+                  <option value="ON_REQUEST">On request</option>
+                </select>
+              </label>
+              <label>
+                Sort
+                <select value={sort} onChange={(event) => update({ sort: event.target.value })}>
+                  <option value="featured">Featured</option>
+                  <option value="name">Name (A–Z)</option>
+                  <option value="part-number">Part number</option>
+                  <option value="views">Most viewed</option>
+                  <option value="availability">Availability</option>
+                </select>
+              </label>
+              {hasFilters && (
+                <button type="button" className="pg-filter-clear" onClick={clear}>Clear all</button>
+              )}
+            </div>
           </div>
 
-          <div className="pg-filter-row">
-            <label>
-              Category
-              <select value={category} onChange={(event) => update({ category: event.target.value })}>
-                <option value="">All categories</option>
-                {(data?.categories ?? []).map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
-              </select>
-            </label>
-            <label>
-              Manufacturer
-              <select value={manufacturer} onChange={(event) => update({ manufacturer: event.target.value })}>
-                <option value="">All manufacturers</option>
-                {(data?.manufacturers ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label>
-              Equipment brand
-              <select value={brand} onChange={(event) => update({ brand: event.target.value })}>
-                <option value="">All brands</option>
-                {(data?.brands ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <label>
-              Availability
-              <select value={availability} onChange={(event) => update({ availability: event.target.value })}>
-                <option value="">Any availability</option>
-                <option value="IN_STOCK">In stock</option>
-                <option value="LIMITED">Limited stock</option>
-                <option value="ON_REQUEST">On request</option>
-              </select>
-            </label>
-            {hasFilters && (
-              <button type="button" className="pg-filter-clear" onClick={clear}>Clear filters</button>
+          <div className="pg-catalog-meta">
+            <p>
+              {loading ? "Searching catalogue…" : meta ? (
+                <>Showing <strong>{items.length}</strong> of <strong>{meta.total}</strong> part{meta.total === 1 ? "" : "s"}</>
+              ) : "Catalogue"}
+              {q && !loading && meta ? <> for &ldquo;{q}&rdquo;</> : null}
+            </p>
+            {hasFilters && !loading && (
+              <button type="button" className="pg-filter-clear" onClick={clear}>Reset filters</button>
             )}
-            <span className="pg-filter-count">{data ? `${data.total} parts` : "Loading…"}</span>
           </div>
 
-          {!data ? (
-            <div className="route-loading" style={{ minHeight: 260 }}>
-              <div className="loading-lines" style={{ padding: "40px 0" }}>
-                <div className="loading-line title" />
-                <div className="loading-line medium" />
+          {loading ? (
+            <div className="pg-product-grid" aria-hidden="true">
+              {Array.from({ length: 8 }).map((_, index) => <div key={index} className="pg-catalog-skeleton" />)}
+            </div>
+          ) : failed ? (
+            <div className="pg-empty">
+              <h2>The catalogue could not be loaded.</h2>
+              <p>Check your connection and try again. Our sourcing team can also locate the part directly from a part number or machine model.</p>
+              <div className="pg-empty__actions">
+                <button type="button" className="ns-btn ns-btn--ghost" onClick={() => setRetryKey((key) => key + 1)}>Try again</button>
+                <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>
               </div>
             </div>
-          ) : data.products.length ? (
+          ) : items.length ? (
             <>
               <div className="pg-product-grid">
-                {data.products.map((product, index) => (
+                {items.map((product, index) => (
                   <ProductCard key={product.id} product={product} index={index} />
                 ))}
               </div>
-
-              {data.totalPages > 1 && (
-                <nav className="pg-pagination" aria-label="Pagination">
-                  <button
-                    type="button"
-                    className="ns-btn ns-btn--ghost"
-                    onClick={() => goToPage(data.page - 1)}
-                    disabled={data.page <= 1}
-                  >
-                    Previous
-                  </button>
-                  <span>Page {data.page} of {data.totalPages}</span>
-                  <button
-                    type="button"
-                    className="ns-btn ns-btn--ghost"
-                    onClick={() => goToPage(data.page + 1)}
-                    disabled={data.page >= data.totalPages}
-                  >
-                    Next
-                  </button>
-                </nav>
-              )}
+              <div ref={sentinelRef} className="pg-catalog-sentinel">
+                {loadingMore ? (
+                  <span className="pg-catalog-loading" role="status"><span className="pg-spinner" aria-hidden="true" /> Loading more parts…</span>
+                ) : !hasMore && meta ? (
+                  <span className="pg-catalog-end">All {meta.total} parts shown</span>
+                ) : null}
+              </div>
             </>
           ) : (
             <div className="pg-empty">
               <h2>No parts matched your search.</h2>
-              <p>Try a different part number or clear the filters. Our sourcing team can still locate the right component for your machine.</p>
+              <p>Try a different product name, part number, manufacturer or company. Our sourcing team can still locate the right component for your machine.</p>
               <div className="pg-empty__actions">
                 <button type="button" className="ns-btn ns-btn--ghost" onClick={clear}>Clear filters</button>
                 <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>

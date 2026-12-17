@@ -22,7 +22,7 @@ export function IndustriesPage() {
         crumbs={[{ label: "Industries" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <Link to="/machinery" className="ns-btn ns-btn--outline-light ns-btn--lg">Explore machinery</Link>
+        <Link to="/machinery" className="ns-btn ns-btn--ghost ns-btn--lg">Explore machinery</Link>
       </SiteHero>
 
       <section className="pg-section pg-industry-library">

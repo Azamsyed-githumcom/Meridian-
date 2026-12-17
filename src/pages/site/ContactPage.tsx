@@ -44,7 +44,7 @@ export function ContactPage() {
         crumbs={[{ label: "Contact" }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
-        <a href={companyInfo.phoneHref} className="ns-btn ns-btn--outline-light ns-btn--lg">Call {companyInfo.phone}</a>
+        <a href={companyInfo.phoneHref} className="ns-btn ns-btn--ghost ns-btn--lg">Call {companyInfo.phone}</a>
       </SiteHero>
 
       <section className="pg-section pg-section--tint pg-contact-section">

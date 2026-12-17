@@ -39,17 +39,16 @@ export function ProductCard({
           {product.partNumber ? ` · ${product.partNumber}` : ""}
         </span>
         <h3><Link to={`/products/${product.slug}`}>{product.name}</Link></h3>
-        <p>{product.summary}</p>
         <div className="product-card-foot">
-          <span>{product.equipmentBrand ?? "Various"} <small>· {product.equipmentModel ?? "Confirm fitment"}</small></span>
-          <span>{product.partType ?? "Replacement part"}</span>
+          <span className="product-card-fit">{product.equipmentBrand ?? "Various"} <small>· {product.equipmentModel ?? "Confirm fitment"}</small></span>
+          <span className="product-card-type">{product.partType ?? "Replacement part"}</span>
         </div>
         <div className="product-card-actions">
           <Link
             to={`/products/${product.slug}${detailsAction === "specifications" ? "#specifications" : ""}`}
             className="pc-btn pc-btn--ghost"
           >
-            {detailsAction === "details" ? "View Details" : "View Specifications"}
+            View Details
           </Link>
           <button type="button" className="pc-btn pc-btn--primary" onClick={() => add(product)} disabled={inCart}>
             {inCart ? "In Cart" : "Add to Cart"}

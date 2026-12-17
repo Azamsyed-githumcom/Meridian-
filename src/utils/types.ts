@@ -95,6 +95,14 @@ export type Inquiry = {
   message: string;
   attachmentName?: string | null;
   partNumber?: string | null;
+  phone?: string | null;
+  deliveryLocation?: string | null;
+  timeline?: string | null;
+  partPreference?: string | null;
+  shippingMethod?: string | null;
+  productNote?: string | null;
+  requestNotes?: string | null;
+  quoteRef?: string | null;
   status: string;
   createdAt: string;
   product?: {

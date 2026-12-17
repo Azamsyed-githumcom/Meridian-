@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { productCategories } from "../../utils/siteData.js";
-import { ArrowLeft, ArrowRight } from "../Icons.js";
+import { ArrowLeft, ArrowRight, PauseIcon, PlayIcon } from "../Icons.js";
 
 type SlideLayout = "collage" | "feature" | "duo";
 
@@ -202,7 +202,8 @@ function CategoryStrip() {
 export function HeroShowcase() {
   const [active, setActive] = useState(0);
   const [previous, setPrevious] = useState<number | null>(null);
-  const [paused, setPaused] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [hidden, setHidden] = useState(false);
   const reduced = useReducedMotion();
   const lastActive = useRef(0);
 
@@ -223,13 +224,14 @@ export function HeroShowcase() {
   );
 
   useEffect(() => {
-    if (paused || reduced) return;
+    if (!playing || hidden || reduced) return;
     const id = window.setTimeout(() => go((active + 1) % slides.length), AUTOPLAY_MS);
     return () => window.clearTimeout(id);
-  }, [active, paused, reduced, go]);
+  }, [active, playing, hidden, reduced, go]);
 
   useEffect(() => {
-    const onVisibility = () => setPaused(document.hidden);
+    const onVisibility = () => setHidden(document.hidden);
+    onVisibility();
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
@@ -251,11 +253,7 @@ export function HeroShowcase() {
 
   const slide = slides[active];
   const pad = (value: number) => String(value).padStart(2, "0");
-
-  const onBlur = (event: React.FocusEvent<HTMLElement>) => {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-    setPaused(false);
-  };
+  const running = playing && !hidden && !reduced;
 
   return (
     <>
@@ -263,10 +261,6 @@ export function HeroShowcase() {
         className="ns-hs"
         aria-roledescription="carousel"
         aria-label="Hammer Industrial highlights"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        onFocus={() => setPaused(true)}
-        onBlur={onBlur}
       >
         <div className="ns-container">
           <div className="ns-hs__grid">
@@ -336,17 +330,29 @@ export function HeroShowcase() {
                 />
               ))}
             </div>
-            <p className="ns-hs__count">
-              <b>{pad(active + 1)}</b>
-              <span>/ {pad(slides.length)}</span>
-            </p>
+            <div className="ns-hs__scale-end">
+              <button
+                type="button"
+                className={`ns-hs__toggle${playing ? "" : " is-paused"}`}
+                aria-label={playing ? "Pause slideshow" : "Play slideshow"}
+                aria-pressed={!playing}
+                onClick={() => setPlaying((value) => !value)}
+              >
+                {playing ? <PauseIcon /> : <PlayIcon />}
+                <span>{playing ? "Pause" : "Play"}</span>
+              </button>
+              <p className="ns-hs__count">
+                <b>{pad(active + 1)}</b>
+                <span>/ {pad(slides.length)}</span>
+              </p>
+            </div>
           </div>
 
           <div className="ns-hs__progress" aria-hidden="true">
             <span
               key={slide.id}
               className="ns-hs__progress-fill"
-              style={{ animationPlayState: paused || reduced ? "paused" : "running" }}
+              style={{ animationPlayState: running ? "running" : "paused" }}
             />
           </div>
         </div>

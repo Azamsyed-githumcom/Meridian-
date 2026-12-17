@@ -123,7 +123,7 @@ export function MachineryPage() {
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">
           Request a quote <ArrowRight />
         </Link>
-        <a href="#machinery-directory" className="ns-btn ns-btn--outline-light ns-btn--lg">
+        <a href="#machinery-directory" className="ns-btn ns-btn--ghost ns-btn--lg">
           Browse machines
         </a>
       </SiteHero>

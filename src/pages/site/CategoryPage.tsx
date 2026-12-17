@@ -1,7 +1,7 @@
 import type { FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ProductCard } from "@/components/ProductCard.js";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, SearchIcon } from "@/components/Icons.js";
 import { products } from "@/utils/mockData.js";
 import { categoryBySlug, productCategories } from "@/utils/siteData.js";
@@ -70,18 +70,22 @@ export function CategoryPage() {
 
   return (
     <div className="pg-page">
-      <PageHero
-        banner
+      <SiteHero
         eyebrow={category.short}
         title={category.name}
         intro={category.description}
         image={category.image}
         imageAlt={category.name}
+        badge={{
+          kicker: "In stock & ready to quote",
+          title: `${allProducts.length} parts listed`,
+          text: category.subcategories.slice(0, 3).join(" · "),
+        }}
         crumbs={[{ label: "Products", to: "/products" }, { label: category.name }]}
       >
         <Link to="/quote" className="ns-btn ns-btn--primary ns-btn--lg">Request a Quote <ArrowRight /></Link>
-        <Link to="/products/all" className="ns-btn ns-btn--outline-light ns-btn--lg">Explore All Products</Link>
-      </PageHero>
+        <Link to="/products/all" className="ns-btn ns-btn--ghost ns-btn--lg">Explore All Products</Link>
+      </SiteHero>
 
       <section className="pg-section pg-section--tight">
         <div className="ns-container">

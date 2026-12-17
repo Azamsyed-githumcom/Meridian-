@@ -1,5 +1,5 @@
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { CtaBand, PageHero, SectionHead } from "@/components/site/PageKit.js";
+import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, ArrowUpRight, SearchIcon } from "@/components/Icons.js";
 import { products } from "@/utils/mockData.js";
 import { categoryBySlug, productCategories } from "@/utils/siteData.js";
@@ -21,11 +21,17 @@ export function ProductsPage() {
 
   return (
     <div className="pg-page">
-      <PageHero
-        centered
+      <SiteHero
         eyebrow="Products"
         title={<>Parts that keep <em>heavy equipment moving.</em></>}
         intro="A specialist catalogue of ground engaging tools, hydraulics, undercarriage, engine, drivetrain and service parts — each matched to your machine and confirmed before it ships."
+        image="/images/hero-desktop.webp"
+        imageAlt="Heavy equipment working on a large industrial site"
+        badge={{
+          kicker: `${productCategories.length} core categories`,
+          title: "Every system covered",
+          text: "Fitment-checked parts ready to dispatch",
+        }}
         crumbs={[{ label: "Products" }]}
       >
         <a href="#catalogue" className="ns-btn ns-btn--primary ns-btn--lg">
@@ -34,7 +40,7 @@ export function ProductsPage() {
         <Link to="/quote" className="ns-btn ns-btn--ghost ns-btn--lg">
           Request a Quote
         </Link>
-      </PageHero>
+      </SiteHero>
 
       <section id="catalogue" className="pg-section pg-anchor">
         <div className="ns-container">
@@ -46,25 +52,28 @@ export function ProductsPage() {
 
           <div className="pg-grid pg-grid--3">
             {productCategories.map((category) => (
-              <article className="pg-card pg-card--category" key={category.slug}>
-                <Link to={`/products/category/${category.slug}`} className="pg-card__media" aria-label={category.name}>
+              <Link
+                to={`/products/category/${category.slug}`}
+                className="pg-card pg-card--category"
+                key={category.slug}
+                aria-label={`Browse ${category.name}`}
+              >
+                <div className="pg-card__media">
                   <img src={category.image} alt={category.name} loading="lazy" />
                   <span className="pg-card__count">{countByCategory(category.slug)} parts</span>
-                </Link>
+                </div>
                 <div className="pg-card__body">
                   <span className="pg-card__icon"><category.icon /></span>
-                  <h3 className="pg-card__title">
-                    <Link to={`/products/category/${category.slug}`}>{category.name}</Link>
-                  </h3>
+                  <h3 className="pg-card__title">{category.name}</h3>
                   <p className="pg-card__text">{category.description}</p>
                   <div className="pg-card__tags">
                     {category.tags.map((tag) => <span key={tag}>{tag}</span>)}
                   </div>
-                  <Link to={`/products/category/${category.slug}`} className="pg-card__link">
+                  <span className="pg-card__link">
                     Browse {category.name} <ArrowUpRight />
-                  </Link>
+                  </span>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
         </div>
