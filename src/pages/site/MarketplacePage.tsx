@@ -1,36 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/utils/api.js";
 import { ProductCard } from "@/components/ProductCard.js";
 import { CtaBand, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, SearchIcon } from "@/components/Icons.js";
-import type { Product, Category } from "@/utils/types.js";
+import type { Category, Product } from "@/utils/types.js";
 
-const PAGE_SIZE = 24;
+type PartsData = { products: Product[]; categories?: Category[] };
 
-type PartsData = {
-  products: Product[];
-  total: number;
-  page: number;
-  totalPages: number;
-  categories: Category[];
-  manufacturers: string[];
-  brands: string[];
-};
-
-type PartsMeta = Omit<PartsData, "products">;
+const availabilityOrder = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
 
 export function MarketplacePage() {
   const [params, setParams] = useSearchParams();
-  const [items, setItems] = useState<Product[]>([]);
-  const [meta, setMeta] = useState<PartsMeta | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [failed, setFailed] = useState(false);
   const [searchInput, setSearchInput] = useState(params.get("q") ?? "");
   const [retryKey, setRetryKey] = useState(0);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const requestRef = useRef(0);
 
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "";
@@ -38,12 +25,6 @@ export function MarketplacePage() {
   const brand = params.get("brand") ?? "";
   const availability = params.get("availability") ?? "";
   const sort = params.get("sort") ?? "featured";
-
-  const filterQuery = useMemo(() => {
-    const next = new URLSearchParams(params);
-    next.delete("page");
-    return next.toString();
-  }, [params]);
 
   useEffect(() => {
     setSearchInput(q);
@@ -63,65 +44,60 @@ export function MarketplacePage() {
   }, [searchInput, q, params, setParams]);
 
   useEffect(() => {
-    const requestId = ++requestRef.current;
-    const query = new URLSearchParams(filterQuery);
-    query.set("page", "1");
-    query.set("limit", String(PAGE_SIZE));
+    let active = true;
     setLoading(true);
-    setLoadingMore(false);
     setFailed(false);
-    api.get<PartsData>(`/products?${query.toString()}`)
+    api.get<PartsData>("/products/all")
       .then((next) => {
-        if (requestId !== requestRef.current) return;
-        setMeta(next);
-        setItems(next.products);
+        if (!active) return;
+        setProducts(next.products ?? []);
+        setCategories(next.categories ?? []);
         setLoading(false);
       })
       .catch((error) => {
         console.error(error);
-        if (requestId !== requestRef.current) return;
-        setItems([]);
+        if (!active) return;
+        setProducts([]);
+        setCategories([]);
         setFailed(true);
         setLoading(false);
       });
-  }, [filterQuery, retryKey]);
+    return () => { active = false; };
+  }, [retryKey]);
 
-  const hasMore = Boolean(meta && meta.page < meta.totalPages);
+  const manufacturers = useMemo(
+    () => [...new Set(products.map((item) => item.manufacturer).filter((value): value is string => Boolean(value)))].sort(),
+    [products],
+  );
+  const brands = useMemo(
+    () => [...new Set(products.map((item) => item.equipmentBrand).filter((value): value is string => Boolean(value)))].sort(),
+    [products],
+  );
 
-  const loadMore = useCallback(async () => {
-    if (!meta || loading || loadingMore || !hasMore) return;
-    const requestId = requestRef.current;
-    setLoadingMore(true);
-    try {
-      const query = new URLSearchParams(filterQuery);
-      query.set("page", String(meta.page + 1));
-      query.set("limit", String(PAGE_SIZE));
-      const next = await api.get<PartsData>(`/products?${query.toString()}`);
-      if (requestId !== requestRef.current) return;
-      setItems((previous) => {
-        const seen = new Set(previous.map((item) => item.id));
-        return [...previous, ...next.products.filter((item) => !seen.has(item.id))];
+  const matches = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return products
+      .filter((item) => {
+        if (needle) {
+          const haystack = `${item.name} ${item.summary} ${item.description} ${item.partNumber ?? ""} ${item.manufacturer ?? ""} ${item.equipmentBrand ?? ""} ${item.equipmentModel ?? ""} ${item.partType ?? ""} ${item.supplier?.company ?? ""}`.toLowerCase();
+          if (!haystack.includes(needle)) return false;
+        }
+        if (category && item.category?.slug !== category) return false;
+        if (manufacturer && item.manufacturer !== manufacturer) return false;
+        if (brand && item.equipmentBrand !== brand) return false;
+        if (availability && item.availability !== availability) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        if (sort === "name") return a.name.localeCompare(b.name);
+        if (sort === "part-number") return (a.partNumber ?? "").localeCompare(b.partNumber ?? "");
+        if (sort === "views") return b.views - a.views;
+        if (sort === "availability") {
+          return availabilityOrder[a.availability ?? "ON_REQUEST"] - availabilityOrder[b.availability ?? "ON_REQUEST"];
+        }
+        return Number(b.featured) - Number(a.featured);
       });
-      setMeta((previous) => previous ? { ...previous, page: next.page, total: next.total, totalPages: next.totalPages } : next);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      if (requestId === requestRef.current) setLoadingMore(false);
-    }
-  }, [filterQuery, hasMore, loading, loadingMore, meta]);
-
-  useEffect(() => {
-    const node = sentinelRef.current;
-    if (!node || !hasMore) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) void loadMore();
-      },
-      { rootMargin: "240px 0px" }
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasMore, loadMore]);
+  }, [products, q, category, manufacturer, brand, availability, sort]);
 
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -195,21 +171,21 @@ export function MarketplacePage() {
                 Category
                 <select value={category} onChange={(event) => update({ category: event.target.value })}>
                   <option value="">All categories</option>
-                  {(meta?.categories ?? []).map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
+                  {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
               <label>
                 Manufacturer
                 <select value={manufacturer} onChange={(event) => update({ manufacturer: event.target.value })}>
                   <option value="">All manufacturers</option>
-                  {(meta?.manufacturers ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                  {manufacturers.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
               <label>
                 Equipment brand
                 <select value={brand} onChange={(event) => update({ brand: event.target.value })}>
                   <option value="">All brands</option>
-                  {(meta?.brands ?? []).map((item) => <option key={item} value={item}>{item}</option>)}
+                  {brands.map((item) => <option key={item} value={item}>{item}</option>)}
                 </select>
               </label>
               <label>
@@ -239,10 +215,10 @@ export function MarketplacePage() {
 
           <div className="pg-catalog-meta">
             <p>
-              {loading ? "Searching catalogue…" : meta ? (
-                <>Showing <strong>{items.length}</strong> of <strong>{meta.total}</strong> part{meta.total === 1 ? "" : "s"}</>
-              ) : "Catalogue"}
-              {q && !loading && meta ? <> for &ldquo;{q}&rdquo;</> : null}
+              {loading ? "Searching catalogue…" : (
+                <>Showing <strong>{matches.length}</strong> of <strong>{products.length}</strong> part{products.length === 1 ? "" : "s"}</>
+              )}
+              {q && !loading ? <> for &ldquo;{q}&rdquo;</> : null}
             </p>
             {hasFilters && !loading && (
               <button type="button" className="pg-filter-clear" onClick={clear}>Reset filters</button>
@@ -262,19 +238,15 @@ export function MarketplacePage() {
                 <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>
               </div>
             </div>
-          ) : items.length ? (
+          ) : matches.length ? (
             <>
               <div className="pg-product-grid">
-                {items.map((product, index) => (
+                {matches.map((product, index) => (
                   <ProductCard key={product.id} product={product} index={index} />
                 ))}
               </div>
-              <div ref={sentinelRef} className="pg-catalog-sentinel">
-                {loadingMore ? (
-                  <span className="pg-catalog-loading" role="status"><span className="pg-spinner" aria-hidden="true" /> Loading more parts…</span>
-                ) : !hasMore && meta ? (
-                  <span className="pg-catalog-end">All {meta.total} parts shown</span>
-                ) : null}
+              <div className="pg-catalog-sentinel">
+                <span className="pg-catalog-end">All {matches.length} parts shown</span>
               </div>
             </>
           ) : (

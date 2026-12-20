@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "@/utils/api.js";
-import { ProductForm } from "../../components/forms/ProductForm.js";
-import { StatusBadge } from "../../components/StatusBadge.js";
+import { ProductForm } from "@/components/forms/ProductForm.js";
+import { StatusBadge } from "@/components/StatusBadge.js";
+import { PageHeader } from "@/components/dashboard/DashboardUI.js";
+import { ArrowLeft } from "@/components/Icons.js";
 import { formatDate, parseJson, type SpecItem } from "@/utils/utils.js";
 import type { Product, Category } from "@/utils/types.js";
 
@@ -15,27 +17,34 @@ export function EditProductPage() {
 
   useEffect(() => {
     if (!id) return;
-    api.get<EditData>(`/products/supplier/${id}`)
+    api
+      .get<EditData>(`/products/supplier/${id}`)
       .then(setData)
-      .catch((err) => { if (err?.status === 404) setNotFound(true); });
+      .catch((err) => {
+        if (err?.status === 404) setNotFound(true);
+      });
   }, [id]);
 
   if (notFound) {
     return (
-      <div className="state-page">
-        <h1>Product not found.</h1>
-        <Link to="/dashboard/products" className="button-dark">Back to products</Link>
+      <div className="sd-page">
+        <div className="sd-card">
+          <div className="sd-empty">
+            <h3>Product not found.</h3>
+            <p>This listing may have been removed or belongs to another supplier.</p>
+            <div className="sd-empty-action">
+              <Link to="/dashboard/products" className="sd-btn sd-btn-primary">Back to products</Link>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="route-loading">
-        <div className="loading-lines" style={{ padding: "40px 0" }}>
-          <div className="loading-line title" />
-          <div className="loading-line medium" />
-        </div>
+      <div className="sd-page">
+        <div className="sd-skeleton-list"><div className="sd-skeleton sd-skeleton-hero" /><div className="sd-skeleton sd-skeleton-line" /></div>
       </div>
     );
   }
@@ -43,22 +52,28 @@ export function EditProductPage() {
   const { product, categories } = data;
 
   return (
-    <div className="workspace-page">
-      <header className="workspace-hero compact">
-        <div>
-          <span className="section-number">Product dossier / Edit</span>
-          <h1>{product.name}</h1>
-          <div className="edit-status">
-            <StatusBadge status={product.status} />
-            <span>Last updated {formatDate(product.updatedAt)}</span>
-            {product.status === "APPROVED" && <span className="warning-note">Saving returns this listing to review.</span>}
-          </div>
+    <div className="sd-page">
+      <Link to="/dashboard/products" className="sd-back-link"><ArrowLeft className="sd-icon" /> Back to products</Link>
+      <PageHeader
+        title={product.name}
+        subtitle={`Last updated ${formatDate(product.updatedAt)}`}
+        actions={<StatusBadge status={product.status} />}
+      />
+      {product.status === "REJECTED" && product.rejectionReason && (
+        <div className="sd-alert sd-alert-danger">
+          <strong>Reviewer feedback:</strong> <span>{product.rejectionReason}</span>
         </div>
-      </header>
+      )}
+      {product.status === "APPROVED" && (
+        <div className="sd-alert sd-alert-warning">
+          <span>This listing is currently published. Changes you submit will hide it until an admin approves the update.</span>
+        </div>
+      )}
       <ProductForm
         categories={categories}
         values={{
           id: product.id,
+          status: product.status,
           name: product.name,
           summary: product.summary,
           description: product.description,
@@ -69,6 +84,12 @@ export function EditProductPage() {
           origin: product.origin ?? "",
           images: parseJson<string[]>(product.images, []),
           specs: parseJson<SpecItem[]>(product.specifications, []),
+          partNumber: product.partNumber ?? "",
+          manufacturer: product.manufacturer ?? "",
+          equipmentBrand: product.equipmentBrand ?? "",
+          equipmentModel: product.equipmentModel ?? "",
+          partType: product.partType ?? "",
+          availability: product.availability ?? "IN_STOCK",
         }}
       />
     </div>

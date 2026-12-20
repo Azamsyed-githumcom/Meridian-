@@ -11,6 +11,9 @@ import "./styles/northstar.css";
 import "./styles/home.css";
 import "./styles/pages.css";
 import "./styles/brand.css";
+import "./styles/dashboard.css";
+import "./styles/buyer.css";
+import "./styles/admin.css";
 
 function dismissBootLoader() {
   const loader = document.getElementById("hi-loader");

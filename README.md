@@ -9,10 +9,29 @@ npm install
 npm run dev
 ```
 
-## Current data adapter
+## Data and authentication
 
-This repository contains only a Vite frontend; no Express server, Prisma schema, or database was present to retain or extend. To keep the complete interaction flow usable, `src/utils/api.ts` is a browser-local API adapter with seeded industrial records in `src/utils/mockData.ts`. Quote requests, attachments metadata, session state, and quote lists persist in browser storage.
+The frontend talks to the API through `src/utils/api.ts`. No demo products or demo suppliers are seeded: the catalogue contains only admin-created categories and supplier submissions that an admin has approved. A fresh local build therefore starts with an empty public catalogue, supplier directory and category navigation until an admin adds categories and approves products.
 
-The routes and API-shaped calls are deliberately structured for a later Express/Prisma replacement. Connect those routes to the production service when its schema and credentials are available.
+Browser-local development state (session, cart and quote drafts) is kept in `localStorage` under `hi-v2-*` keys.
 
-For the demo operations workspace, sign in as `admin@hammerindustrial.com`. Any email containing `supplier` opens a supplier workspace; other addresses open a buyer account.
+### Admin bootstrap
+
+Sign in at `/login` with:
+
+- Email: `admin@hammerindustrial.com`
+- Password: `Admin@123`
+
+The role is resolved from the stored account; the role selector on the sign-in form does not grant admin access.
+
+### Admin workflows
+
+- **Categories** — create and order the categories used across the public site.
+- **Reviews** — review supplier submissions; approve or reject them. Approved products appear in the catalogue, on category pages and on supplier profiles.
+- **Products** — maintain approved products, featured flags and availability.
+- **Users** — manage registered buyers and suppliers, including verification.
+- **Reference data** — maintain manufacturers, brands, machinery and inventory metadata used by filters.
+
+### Google sign-in
+
+Google sign-in is disabled in this local build. Use email and password credentials on the sign-in and registration forms.

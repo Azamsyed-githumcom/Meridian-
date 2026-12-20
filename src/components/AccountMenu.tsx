@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
 import { useCart } from "@/hooks/cart.js";
-import { api } from "@/utils/api.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -10,7 +9,6 @@ import {
   CartIcon,
   CheckIcon,
   CloseIcon,
-  GoogleIcon,
   HeadsetIcon,
   ProfileIcon,
   QuoteIcon,
@@ -28,13 +26,11 @@ const initialsFor = (name: string) =>
     .join("") || "HI";
 
 export function AccountMenu({ onOpen }: { onOpen?: () => void }) {
-  const { user, refresh, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { count } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [googlePending, setGooglePending] = useState(false);
-  const [error, setError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -79,35 +75,10 @@ export function AccountMenu({ onOpen }: { onOpen?: () => void }) {
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    setError("");
     if (next) onOpen?.();
   };
 
   const close = () => setOpen(false);
-
-  const handleGoogle = async () => {
-    setGooglePending(true);
-    setError("");
-    try {
-      const res = await api.post<{ status: string; redirect: string }>("/auth/google");
-      await refresh();
-      const dest = isAuthPage
-        ? nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
-          ? nextParam
-          : res.redirect
-        : `${location.pathname}${location.search}`;
-      setOpen(false);
-      navigate(dest);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Google sign-in is unavailable right now. Please try again.",
-      );
-    } finally {
-      setGooglePending(false);
-    }
-  };
 
   const handleSignOut = async () => {
     setOpen(false);
@@ -126,10 +97,11 @@ export function AccountMenu({ onOpen }: { onOpen?: () => void }) {
           { to: "/admin/products", label: "Manage products", icon: <BoxesIcon /> },
         ]
       : user?.role === "SUPPLIER"
-        ? [
+          ? [
             { to: "/dashboard", label: "Dashboard", icon: <ShieldCheck /> },
             { to: "/dashboard/products", label: "My products", icon: <BoxesIcon /> },
-            { to: "/dashboard/inquiries", label: "Inquiries", icon: <HeadsetIcon /> },
+            { to: "/dashboard/orders", label: "Orders", icon: <TagIcon /> },
+            { to: "/dashboard/messages", label: "Messages", icon: <HeadsetIcon /> },
             { to: "/dashboard/profile", label: "Company profile", icon: <UserIcon /> },
           ]
         : [
@@ -238,21 +210,6 @@ export function AccountMenu({ onOpen }: { onOpen?: () => void }) {
                   Create an account
                 </Link>
               </div>
-
-              <div className="ns-account__or"><span>or</span></div>
-
-              <button
-                type="button"
-                className="ns-account__google"
-                onClick={handleGoogle}
-                disabled={googlePending}
-                aria-busy={googlePending}
-              >
-                <GoogleIcon />
-                {googlePending ? "Connecting to Google…" : "Continue with Google"}
-              </button>
-
-              {error && <p className="ns-account__error" role="alert">{error}</p>}
 
               <ul className="ns-account__perks">
                 <li><CheckIcon /> Track quote requests and specialist replies</li>

@@ -1,31 +1,39 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { api, ApiError } from "@/utils/api.js";
 import { ProductCard } from "../../components/ProductCard.js";
 import { ArrowRight, ArrowUpRight } from "../../components/Icons.js";
 import { initials } from "@/utils/utils.js";
-import type { Product, SupplierProfile } from "@/utils/types.js";
+import type { Product, SupplierProfile, User } from "@/utils/types.js";
 
 type SupplierData = {
-  supplier: SupplierProfile & {
-    user: {
-      products: Product[];
-    };
-  };
+  supplier: User & { supplierProfile: SupplierProfile };
+  products: Product[];
 };
 
 export function SupplierProfilePage() {
   const { slug } = useParams<{ slug: string }>();
   const [data, setData] = useState<SupplierData | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
+    let active = true;
     setData(null);
     setNotFound(false);
-    api.get<SupplierData>(`/suppliers/${slug}`)
-      .then(setData)
-      .catch((err) => { if (err?.status === 404) setNotFound(true); });
+    setFailed(false);
+    api.get<SupplierData>(`/suppliers/${encodeURIComponent(slug)}`)
+      .then((next) => {
+        if (!active) return;
+        setData({ supplier: next.supplier, products: next.products ?? [] });
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setFailed(true);
+      });
+    return () => { active = false; };
   }, [slug]);
 
   if (notFound) {
@@ -41,6 +49,18 @@ export function SupplierProfilePage() {
   }
 
   if (!data) {
+    if (failed) {
+      return (
+        <div className="state-page">
+          <span className="section-number">Supplier dossier</span>
+          <h1>Supplier unavailable.</h1>
+          <p>This profile could not be loaded right now. Please try again shortly.</p>
+          <div className="state-actions">
+            <Link to="/suppliers" className="button-dark">View all suppliers</Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="route-loading">
         <div className="loading-bar-top" />
@@ -50,46 +70,48 @@ export function SupplierProfilePage() {
   }
 
   const { supplier } = data;
-  const products = supplier.user.products;
-  const countries = [...new Set(products.map((p) => p.origin).filter(Boolean))] as string[];
+  const profile = supplier.supplierProfile;
+  const products = data.products;
+  const countries = [...new Set(products.map((p) => p.origin).filter((value): value is string => Boolean(value)))];
+  const name = profile.companyName || supplier.company || supplier.name;
 
   return (
     <div className="supplier-page">
       <header className="supplier-hero">
         <div className="supplier-hero-image">
-          {supplier.heroImageUrl && (
-            <img src={supplier.heroImageUrl} alt="" loading="eager" style={{ objectFit: "cover", width: "100%", height: "100%", position: "absolute", inset: 0 }} />
+          {profile.heroImageUrl && (
+            <img src={profile.heroImageUrl} alt="" loading="eager" style={{ objectFit: "cover", width: "100%", height: "100%", position: "absolute", inset: 0 }} />
           )}
         </div>
         <div className="supplier-hero-content">
-          <span className="section-number">Supplier dossier / {supplier.country}</span>
-          <h1>{supplier.companyName}</h1>
-          <p>{supplier.tagline}</p>
+          <span className="section-number">Supplier dossier / {profile.country || supplier.country}</span>
+          <h1>{name}</h1>
+          <p>{profile.tagline}</p>
           <div className="supplier-hero-meta">
-            <span>{supplier.location}</span>
-            {supplier.foundedYear && <span>Est. {supplier.foundedYear}</span>}
-            {supplier.verified && <span className="verified-tag">Verified studio</span>}
+            <span>{profile.location || supplier.city || profile.country || "—"}</span>
+            {profile.foundedYear && <span>Est. {profile.foundedYear}</span>}
+            {profile.verified && <span className="verified-tag">Verified studio</span>}
           </div>
         </div>
-        <div className="supplier-monogram" aria-hidden="true">{initials(supplier.companyName)}</div>
+        <div className="supplier-monogram" aria-hidden="true">{initials(name)}</div>
       </header>
 
       <section className="supplier-overview">
         <div className="supplier-about">
           <span className="section-number">01 / The workshop</span>
           <h2>How they work.</h2>
-          <p>{supplier.description || "This supplier is completing their profile."}</p>
-          {supplier.website && (
-            <a href={supplier.website} target="_blank" rel="noreferrer" className="text-link">
+          <p>{profile.description || "This supplier is completing their profile."}</p>
+          {profile.website && (
+            <a href={profile.website} target="_blank" rel="noreferrer" className="text-link">
               Visit company website <ArrowUpRight className="icon-16" />
             </a>
           )}
         </div>
         <dl className="supplier-facts">
           <div><dt>Published lines</dt><dd>{String(products.length).padStart(2, "0")}</dd></div>
-          <div><dt>Based in</dt><dd>{supplier.country}</dd></div>
-          <div><dt>Founded</dt><dd>{supplier.foundedYear ?? "—"}</dd></div>
-          <div><dt>Specialties</dt><dd>{supplier.specialties ?? "—"}</dd></div>
+          <div><dt>Based in</dt><dd>{profile.country || supplier.country || "—"}</dd></div>
+          <div><dt>Founded</dt><dd>{profile.foundedYear ?? "—"}</dd></div>
+          <div><dt>Specialties</dt><dd>{profile.specialties ?? "—"}</dd></div>
           <div><dt>Product origins</dt><dd>{countries.length ? countries.join(", ") : "—"}</dd></div>
         </dl>
       </section>
@@ -98,7 +120,7 @@ export function SupplierProfilePage() {
         <div className="related-heading">
           <div>
             <span className="section-number">02 / Published work</span>
-            <h2>Approved lines from <em>{supplier.companyName}.</em></h2>
+            <h2>Approved lines from <em>{name}.</em></h2>
           </div>
           <Link to="/products/all" className="text-link">Browse catalogue <ArrowRight className="icon-16" /></Link>
         </div>

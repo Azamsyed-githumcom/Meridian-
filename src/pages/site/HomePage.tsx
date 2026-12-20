@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { api } from "../../utils/api.js";
 import { ProductCard } from "../../components/ProductCard.js";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { HeroShowcase } from "../../components/home/HeroShowcase.js";
-import { products } from "../../utils/mockData.js";
-import { companyStats, productCategories } from "../../utils/siteData.js";
-import type { Product } from "../../utils/types.js";
+import { categoryCardsFromApi, companyStats } from "../../utils/siteData.js";
+import type { Category, Product } from "../../utils/types.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -115,18 +115,16 @@ const news = [
 
 const statIcons = [FactoryIcon, BoxesIcon, CogIcon, GlobeIcon] as const;
 const HOME_FEATURED_PRODUCTS_LIMIT = 8;
-const productsByCategory = productCategories.map((category) =>
-  products.filter((product) => product.category.slug === category.slug),
-);
-const productsAcrossCategories: Product[] = [];
-const productRounds = Math.max(0, ...productsByCategory.map((categoryProducts) => categoryProducts.length));
+const EMPTY_PRODUCTS: Product[] = [];
+const EMPTY_CATEGORIES: Category[] = [];
 
-for (let index = 0; index < productRounds; index += 1) {
-  for (const categoryProducts of productsByCategory) {
-    const product = categoryProducts[index];
-    if (product) productsAcrossCategories.push(product);
-  }
-}
+type HomeData = {
+  products: Product[];
+  categories: Category[];
+  approvedCount: number;
+  supplierCount: number;
+  pendingCount: number;
+};
 
 export function HomePage() {
   const [activeProductCategory, setActiveProductCategory] = useState("all");
@@ -134,6 +132,17 @@ export function HomePage() {
   const [typedWord, setTypedWord] = useState("");
   const [wordIndex, setWordIndex] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [home, setHome] = useState<HomeData | null>(null);
+  const [homeFailed, setHomeFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.get<HomeData>("/products/home")
+      .then((next) => { if (active) setHome(next); })
+      .catch(() => { if (active) setHomeFailed(true); });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     const words = ["part.", "price.", "now."];
     const word = words[wordIndex];
@@ -146,12 +155,39 @@ export function HomePage() {
     }, complete && !deleting ? 1300 : deleting ? 55 : 95);
     return () => window.clearTimeout(timer);
   }, [deleting, typedWord, wordIndex]);
-  const filteredProducts =
-    activeProductCategory === "all"
-      ? productsAcrossCategories
-      : products.filter((product) => product.category.slug === activeProductCategory);
+  const products = home?.products ?? EMPTY_PRODUCTS;
+  const categoryCards = useMemo(() => categoryCardsFromApi(home?.categories ?? EMPTY_CATEGORIES), [home]);
+  const filteredProducts = useMemo(() => {
+    if (activeProductCategory !== "all") {
+      return products.filter((product) => product.category?.slug === activeProductCategory);
+    }
+    const groups = categoryCards.map((card) =>
+      products.filter((product) => product.category?.slug === card.slug),
+    );
+    const rounds = Math.max(0, ...groups.map((group) => group.length));
+    const ordered: Product[] = [];
+    const seen = new Set<string>();
+    for (let index = 0; index < rounds; index += 1) {
+      for (const group of groups) {
+        const product = group[index];
+        if (product && !seen.has(product.id)) {
+          seen.add(product.id);
+          ordered.push(product);
+        }
+      }
+    }
+    for (const product of products) {
+      if (!seen.has(product.id)) ordered.push(product);
+    }
+    return ordered;
+  }, [activeProductCategory, categoryCards, products]);
   const visibleProducts = filteredProducts.slice(0, HOME_FEATURED_PRODUCTS_LIMIT);
-  const selectedCategory = productCategories.find((category) => category.slug === activeProductCategory);
+  const selectedCategory = categoryCards.find((category) => category.slug === activeProductCategory);
+  const stats = companyStats.map((stat, index) => {
+    if (index === 1) return { ...stat, value: categoryCards.length, suffix: "" };
+    if (index === 2) return { ...stat, value: home?.approvedCount ?? 0, suffix: "" };
+    return stat;
+  });
   const selectedIndustry = industries[activeIndustry];
   const SelectedIndustryIcon = selectedIndustry.Icon;
 
@@ -161,7 +197,7 @@ export function HomePage() {
     {/* 01 — COMPANY STATISTICS */}
     <section className="ns-stats" aria-label="Company statistics">
       <div className="ns-container ns-stats__inner">
-        {companyStats.map((stat, index) => {
+        {stats.map((stat, index) => {
           const Icon = statIcons[index];
           return (
             <Reveal key={stat.label} variant="up" delay={index * 120} className="ns-stat">
@@ -189,7 +225,7 @@ export function HomePage() {
         </div>
 
         <div className="ns-cat-grid">
-          {productCategories.map((category, index) => (
+          {categoryCards.map((category, index) => (
             <Reveal
               key={category.slug}
               variant="up"
@@ -212,6 +248,11 @@ export function HomePage() {
               </Link>
             </Reveal>
           ))}
+          {!categoryCards.length && (
+            <p className="ns-lead">
+              {homeFailed ? "Categories are unavailable right now." : home ? "No categories have been published yet." : "Loading categories…"}
+            </p>
+          )}
         </div>
       </div>
     </section>
@@ -239,7 +280,7 @@ export function HomePage() {
           >
             <BoxesIcon /> All products
           </button>
-          {productCategories.map((category) => (
+          {categoryCards.map((category) => (
             <button
               key={category.slug}
               type="button"
@@ -263,6 +304,11 @@ export function HomePage() {
               <ProductCard product={product} index={index} detailsAction="details" />
             </Reveal>
           ))}
+          {!visibleProducts.length && (
+            <p className="ns-lead">
+              {homeFailed ? "Products are unavailable right now." : home ? "No approved products have been published yet." : "Loading products…"}
+            </p>
+          )}
         </div>
 
         {filteredProducts.length > visibleProducts.length && (

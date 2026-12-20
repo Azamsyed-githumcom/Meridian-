@@ -1,19 +1,76 @@
-import type { FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { api, ApiError } from "@/utils/api.js";
 import { ProductCard } from "@/components/ProductCard.js";
 import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, SearchIcon } from "@/components/Icons.js";
-import { products } from "@/utils/mockData.js";
-import { categoryBySlug, productCategories } from "@/utils/siteData.js";
+import { categoryCardsFromApi } from "@/utils/siteData.js";
+import type { Category, Product } from "@/utils/types.js";
 
+type CategoryData = { products: Product[]; categories: Category[] };
+
+const EMPTY_CATEGORIES: Category[] = [];
 const availabilityOrder = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
 
 export function CategoryPage() {
   const { categorySlug } = useParams<{ categorySlug: string }>();
   const [params, setParams] = useSearchParams();
-  const category = categoryBySlug(categorySlug);
+  const [data, setData] = useState<CategoryData | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  if (!category) {
+  useEffect(() => {
+    if (!categorySlug) return;
+    let active = true;
+    setData(null);
+    setNotFound(false);
+    setFailed(false);
+    api.get<CategoryData>(`/products/category/${encodeURIComponent(categorySlug)}`)
+      .then((next) => {
+        if (!active) return;
+        setData({ products: next.products ?? [], categories: next.categories ?? [] });
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setFailed(true);
+      });
+    return () => { active = false; };
+  }, [categorySlug]);
+
+  const categoryCards = useMemo(
+    () => categoryCardsFromApi(data?.categories ?? EMPTY_CATEGORIES),
+    [data],
+  );
+  const category = categoryCards.find((item) => item.slug === categorySlug);
+
+  if (!data) {
+    if (failed) {
+      return (
+        <div className="ns-container pg-notfound">
+          <span className="ns-eyebrow"><span />Category</span>
+          <h1>Category unavailable.</h1>
+          <p>This category could not be loaded right now. Try again or browse the full catalogue.</p>
+          <Link to="/products/all" className="ns-btn ns-btn--primary">Browse all products <ArrowRight /></Link>
+        </div>
+      );
+    }
+    return (
+      <div className="route-loading">
+        <div className="loading-bar-top" />
+        <div className="loading-hero">
+          <div className="loading-block" style={{ flex: 1, margin: "40px 4vw" }} />
+          <div className="loading-lines" style={{ padding: "40px 4vw 40px 0" }}>
+            <div className="loading-line title" />
+            <div className="loading-line medium" />
+            <div className="loading-line short" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !category) {
     return (
       <div className="ns-container pg-notfound">
         <span className="ns-eyebrow"><span />Category</span>
@@ -24,7 +81,7 @@ export function CategoryPage() {
     );
   }
 
-  const allProducts = products.filter((product) => product.category.slug === category.slug);
+  const allProducts = data.products.filter((product) => product.category?.slug === category.slug);
   const q = (params.get("q") ?? "").trim();
   const availability = params.get("availability") ?? "";
   const manufacturer = params.get("manufacturer") ?? "";
@@ -93,7 +150,7 @@ export function CategoryPage() {
             <Link to="/products">
               All categories
             </Link>
-            {productCategories.map((item) => (
+            {categoryCards.map((item) => (
               <Link
                 key={item.slug}
                 to={`/products/category/${item.slug}`}
@@ -108,7 +165,9 @@ export function CategoryPage() {
             <SectionHead
               eyebrow={`${allProducts.length} part${allProducts.length === 1 ? "" : "s"}`}
               title={<>Available in <em>{category.name}.</em></>}
-              intro={`Sub-categories include ${category.subcategories.join(", ")}. Send a part number for confirmed fitment and pricing.`}
+              intro={category.subcategories.length
+                ? `Sub-categories include ${category.subcategories.join(", ")}. Send a part number for confirmed fitment and pricing.`
+                : "Send a part number for confirmed fitment and pricing."}
             />
           </div>
 
@@ -150,7 +209,7 @@ export function CategoryPage() {
             </div>
           ) : (
             <div className="pg-empty">
-              <h2>No parts matched your filters.</h2>
+              <h2>{hasFilters ? "No parts matched your filters." : "No approved parts in this category yet."}</h2>
               <p>Try a different part number or clear the filters. Our sourcing team can still locate the right component for your machine.</p>
               <div className="pg-empty__actions">
                 <button type="button" className="ns-btn ns-btn--ghost" onClick={clear}>Clear filters</button>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { api, ApiError } from "@/utils/api.js";
 import { CategoryGallery, type GalleryEntry } from "@/components/CategoryGallery.js";
 import { QuantityStepper } from "@/components/QuantityStepper.js";
 import { Breadcrumbs } from "@/components/site/PageKit.js";
@@ -56,6 +56,7 @@ export function ProductPage() {
   const { add } = useCart();
   const [data, setData] = useState<ProductData | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -68,6 +69,7 @@ export function ProductPage() {
     if (!slug) return;
     setData(null);
     setNotFound(false);
+    setFailed(false);
     api.get<ProductData>(`/products/${slug}`)
       .then((next) => {
         setActiveIndex(0);
@@ -76,7 +78,8 @@ export function ProductPage() {
         setData(next);
       })
       .catch((err) => {
-        if (err?.status === 404) setNotFound(true);
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setFailed(true);
       });
   }, [slug]);
 
@@ -94,6 +97,17 @@ export function ProductPage() {
         <h1>Product not <em>found.</em></h1>
         <p>This product may have been removed or is pending review. Browse the catalogue to find an alternative.</p>
         <Link to="/products" className="ns-btn ns-btn--primary">Browse categories <ArrowRight /></Link>
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="ns-container pg-notfound">
+        <span className="ns-eyebrow"><span />Products</span>
+        <h1>Product unavailable.</h1>
+        <p>This product could not be loaded right now. Browse the catalogue to find an alternative.</p>
+        <Link to="/products/all" className="ns-btn ns-btn--primary">Browse all products <ArrowRight /></Link>
       </div>
     );
   }

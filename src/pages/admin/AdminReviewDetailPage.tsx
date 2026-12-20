@@ -1,150 +1,173 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
-import { ProductGallery } from "../../components/ProductGallery.js";
-import { ReviewForm } from "../../components/forms/ReviewForm.js";
-import { StatusBadge } from "../../components/StatusBadge.js";
-import { ArrowLeft } from "../../components/Icons.js";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, ApiError } from "@/utils/api.js";
+import { ProductGallery } from "@/components/ProductGallery.js";
+import { StatusBadge } from "@/components/StatusBadge.js";
+import { ArrowLeft, ArrowUpRight, CheckCircleIcon, XCircleIcon } from "@/components/Icons.js";
 import { formatDate, formatPrice, initials, parseJson, type SpecItem } from "@/utils/utils.js";
-import type { Product } from "@/utils/types.js";
+import type { Category, Product } from "@/utils/types.js";
 
 type ReviewData = { product: Product & { supplier: { products: { id: string }[] } } };
 
 export function AdminReviewDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const [data, setData] = useState<ReviewData | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryId, setCategoryId] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [busy, setBusy] = useState<"APPROVE" | "REJECT" | null>(null);
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [notFound, setNotFound] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!id) return;
-    api.get<ReviewData>(`/admin/reviews/${id}`)
-      .then(setData)
-      .catch((err) => { if (err?.status === 404) setNotFound(true); });
+    api.get<ReviewData>(`/admin/supplier-quotations/${id}`)
+      .then((d) => { setData(d); setCategoryId(d.product.categoryId); setRejectionReason(d.product.rejectionReason ?? ""); })
+      .catch((err) => { if (err instanceof ApiError && err.status === 404) setNotFound(true); else setMessage({ tone: "error", text: "Could not load submission." }); });
   }, [id]);
 
-  if (notFound) {
-    return (
-      <div className="state-page">
-        <h1>Submission not found.</h1>
-        <Link to="/admin/reviews" className="button-dark">Back to queue</Link>
-      </div>
-    );
-  }
+  useEffect(load, [load]);
+  useEffect(() => { api.get<{ categories: Category[] }>("/admin/categories").then((d) => setCategories(d.categories)).catch(() => undefined); }, []);
 
-  if (!data) {
-    return (
-      <div className="route-loading">
-        <div className="loading-bar-top" />
-        <div className="loading-lines" style={{ padding: "40px 0" }}>
-          <div className="loading-line title" />
-          <div className="loading-line medium" />
-        </div>
-      </div>
-    );
-  }
+  const product = data?.product;
+  const images = useMemo(() => parseJson<string[]>(product?.images ?? "[]", []), [product?.images]);
+  const specs = useMemo(() => parseJson<SpecItem[]>(product?.specifications ?? "[]", []), [product?.specifications]);
+  const profile = product?.supplier.supplierProfile;
 
-  const { product } = data;
-  const images = parseJson<string[]>(product.images, []);
-  const specs = parseJson<SpecItem[]>(product.specifications, []);
-  const profile = product.supplier.supplierProfile;
+  const decide = async (decision: "APPROVE" | "REJECT") => {
+    if (!id) return;
+    if (decision === "REJECT" && rejectionReason.trim().length < 10) { setMessage({ tone: "error", text: "Rejection reason must be at least 10 characters." }); return; }
+    setBusy(decision);
+    setMessage(null);
+    try {
+      await api.post(`/admin/supplier-quotations/${id}/decision`, { decision, categoryId: decision === "APPROVE" ? categoryId : undefined, rejectionReason: decision === "REJECT" ? rejectionReason : undefined });
+      window.dispatchEvent(new Event("hi:admin-nav-refresh"));
+      navigate(`/admin/supplier-quotations?decision=${decision === "APPROVE" ? "approved" : "rejected"}`);
+    } catch (err) {
+      setMessage({ tone: "error", text: err instanceof ApiError ? err.message : "Could not save decision." });
+    } finally { setBusy(null); }
+  };
+
+  if (notFound) return <div className="ad-page"><div className="ad-empty"><strong>Submission not found.</strong><Link to="/admin/supplier-quotations" className="ad-btn ad-btn-primary">Back to queue</Link></div></div>;
+  if (!product) return <div className="ad-page ad-loading"><div className="ad-skeleton ad-skeleton-hero" /><div className="ad-skeleton ad-skeleton-chart" /></div>;
 
   return (
-    <div className="workspace-page review-detail-page">
-      <Link to="/admin/reviews" className="back-link"><ArrowLeft className="icon-16" /> Back to queue</Link>
+    <div className="ad-page">
+      <Link to="/admin/supplier-quotations" className="ad-link ad-back-link"><ArrowLeft className="icon-14" /> Back to supplier quotations</Link>
+      {message && <div className={message.tone === "error" ? "ad-error" : "sd-toast sd-toast-success"} role="status">{message.text}</div>}
 
-      <header className="review-header">
-        <div>
-          <span className="section-number">Submission file / {product.category.name}</span>
-          <h1>{product.name}</h1>
-          <div className="review-header-meta">
-            <StatusBadge status={product.status} />
-            <span>Submitted {product.submittedAt ? formatDate(product.submittedAt) : "—"}</span>
-            <span>{formatPrice(product.price)} / unit</span>
-            <span>MOQ {product.moq}</span>
+      <section className="ad-card">
+        <div className="ad-review-head">
+          <div className="ad-review-head-copy">
+            <span className="ad-chip ad-chip-space">{product.category?.name ?? "Uncategorized"}</span>
+            <h1 className="ad-review-title">{product.name}</h1>
+            <div className="ad-review-meta">
+              <StatusBadge status={product.status} />
+              <span>Submitted {product.submittedAt ? formatDate(product.submittedAt) : "\u2014"}</span>
+              <span>{formatPrice(product.price)} / unit</span>
+              <span>MOQ {product.moq}</span>
+              <span>SKU {product.partNumber ?? "\u2014"}</span>
+            </div>
+          </div>
+          <div className="ad-supplier-card">
+            <span className="ad-supplier-avatar">{initials(profile?.companyName ?? product.supplier.name)}</span>
+            <div>
+              <span className="ad-detail-label">Supplier</span>
+              <strong>{profile?.companyName ?? product.supplier.company ?? product.supplier.name}</strong>
+              <small>{profile?.location ?? product.supplier.country ?? "\u2014"}</small>
+            </div>
           </div>
         </div>
-        <div className="review-header-supplier">
-          <span className="avatar-square">{initials(profile?.companyName ?? product.supplier.name)}</span>
-          <div>
-            <small>Supplier</small>
-            <strong>{profile?.companyName ?? product.supplier.company}</strong>
-            <small>{profile?.location ?? product.supplier.country}</small>
-          </div>
-        </div>
-      </header>
+      </section>
 
-      <div className="review-workspace">
-        <div className="review-primary">
-          <section className="review-panel">
-            <div className="panel-heading"><span>01 / Image set</span><span>{images.length} images</span></div>
+      <div className="ad-grid ad-grid-main">
+        <div className="ad-review-columns">
+          <section className="ad-card">
+            <div className="ad-card-head"><div><h2>Images</h2><p>{images.length} image{images.length === 1 ? "" : "s"} submitted.</p></div></div>
             <ProductGallery images={images} name={product.name} compact />
           </section>
-          <section className="review-panel">
-            <div className="panel-heading"><span>02 / Product narrative</span></div>
-            <p className="review-summary">{product.summary}</p>
-            <p className="review-description">{product.description}</p>
-            <div className="review-facts">
-              <div><span>Category</span><strong>{product.category.name}</strong></div>
-              <div><span>Origin</span><strong>{product.origin ?? "Not specified"}</strong></div>
-              <div><span>Lead time</span><strong>{product.leadTime}</strong></div>
-              <div><span>Minimum order</span><strong>{product.moq} units</strong></div>
+          <section className="ad-card">
+            <div className="ad-card-head"><div><h2>Product details</h2><p>Information supplied by the seller.</p></div></div>
+            <p className="ad-review-summary">{product.summary}</p>
+            <p className="ad-review-copy">{product.description}</p>
+            <div className="ad-detail-grid ad-review-facts">
+              {[
+                ["Category", product.category?.name ?? "\u2014"],
+                ["Origin", product.origin ?? "Not specified"],
+                ["Lead time", product.leadTime || "\u2014"],
+                ["Availability", (product.availability ?? "ON_REQUEST").replace(/_/g, " ")],
+                ["Brand", product.equipmentBrand || "\u2014"],
+                ["Model", product.equipmentModel || "\u2014"],
+              ].map(([label, value]) => (
+                <div className="ad-detail-item" key={label}>
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
             </div>
           </section>
-          <section className="review-panel">
-            <div className="panel-heading"><span>03 / Specifications</span><span>{specs.length} fields</span></div>
+          <section className="ad-card">
+            <div className="ad-card-head"><div><h2>Specifications</h2><p>{specs.length} specification field{specs.length === 1 ? "" : "s"}.</p></div></div>
             {specs.length ? (
-              <dl className="review-specs">
-                {specs.map((s, i) => (
-                  <div key={`${s.label}-${i}`}><dt>{s.label}</dt><dd>{s.value}</dd></div>
-                ))}
-              </dl>
-            ) : <p className="muted">No specifications were provided.</p>}
+              <div className="ad-detail-table-wrap">
+                <table className="ad-table">
+                  <thead><tr><th>Specification</th><th>Value</th></tr></thead>
+                  <tbody>{specs.map((s, i) => <tr key={`${s.label}-${i}`}><td>{s.label}</td><td>{s.value}</td></tr>)}</tbody>
+                </table>
+              </div>
+            ) : <p className="ad-detail-empty">No specifications were provided.</p>}
           </section>
         </div>
 
-        <aside className="review-side">
-          <section className="review-panel">
-            <div className="panel-heading"><span>Supplier file</span></div>
-            <div className="supplier-file">
-              <span className="avatar-large">{initials(product.supplier.name)}</span>
-              <h2>{product.supplier.name}</h2>
-              <p>{product.supplier.email}</p>
-              <dl>
-                <div><dt>Company</dt><dd>{profile?.companyName ?? product.supplier.company ?? "—"}</dd></div>
-                <div><dt>Country</dt><dd>{profile?.country ?? product.supplier.country ?? "—"}</dd></div>
-                <div><dt>Member since</dt><dd>{formatDate(product.supplier.createdAt)}</dd></div>
-                <div><dt>Published lines</dt><dd>{product.supplier.products?.length ?? 0}</dd></div>
-                <div><dt>Account status</dt><dd>{product.supplier.active ? "Active" : "Suspended"}</dd></div>
-              </dl>
-              {profile?.website && <a href={profile.website} target="_blank" rel="noreferrer" className="text-link">Company website ↗</a>}
-              {profile && <Link to={`/suppliers/${profile.slug}`} className="text-link" target="_blank">View public dossier ↗</Link>}
-            </div>
+        <div className="ad-review-columns">
+          <section className="ad-card">
+            <div className="ad-card-head"><div><h2>Supplier file</h2><p>Account and public profile details.</p></div></div>
+            <dl className="sd-detail-list">
+              {[
+                ["Contact", product.supplier.name],
+                ["Email", product.supplier.email],
+                ["Company", profile?.companyName ?? product.supplier.company ?? "\u2014"],
+                ["Country", profile?.country ?? product.supplier.country ?? "\u2014"],
+                ["Member since", formatDate(product.supplier.createdAt)],
+                ["Published lines", String(product.supplier.products?.length ?? 0)],
+                ["Account", product.supplier.active ? "Active" : "Suspended"],
+              ].map(([l, v]) => (
+                <div key={l}><dt>{l}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+            {profile?.slug && <Link to={`/suppliers/${profile.slug}`} target="_blank" className="ad-link ad-review-profile-link">View public profile <ArrowUpRight className="icon-14" /></Link>}
           </section>
 
-          <section className="review-panel decision-panel">
-            <div className="panel-heading"><span>04 / Decision</span></div>
+          <section className="ad-card">
+            <div className="ad-card-head"><div><h2>Decision</h2><p>Approve to publish, or reject with actionable feedback.</p></div></div>
             {product.status === "PENDING" ? (
-              <ReviewForm productId={product.id} productName={product.name} />
+              <div className="ad-review-decision">
+                <label className="sd-field"><span>Category on approval</span>
+                  <select className="sd-select" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">Keep supplier category</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label className="sd-field"><span>Rejection reason</span>
+                  <textarea rows={5} value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} placeholder="Explain what needs to be fixed before resubmission..." />
+                  <small className="ad-field-hint">Required only when rejecting.</small>
+                </label>
+                <div className="ad-review-actions">
+                  <button type="button" className="ad-btn ad-btn-primary" disabled={busy !== null} onClick={() => decide("APPROVE")}><CheckCircleIcon className="ad-icon" /> {busy === "APPROVE" ? "Approving..." : "Approve & publish"}</button>
+                  <button type="button" className="ad-btn ad-btn-danger-outline" disabled={busy !== null} onClick={() => decide("REJECT")}><XCircleIcon className="ad-icon" /> {busy === "REJECT" ? "Rejecting..." : "Reject with feedback"}</button>
+                </div>
+              </div>
             ) : (
-              <div className="decided-state">
+              <div className="ad-review-decision">
                 <StatusBadge status={product.status} />
-                <p>This submission was reviewed on {product.reviewedAt ? formatDate(product.reviewedAt) : "—"}.</p>
-                {product.rejectionReason && <div className="rejection-note"><strong>Feedback sent</strong><p>{product.rejectionReason}</p></div>}
-                <Link to="/admin/reviews" className="button-outline">Return to queue</Link>
+                <p className="ad-detail-empty">Reviewed {product.reviewedAt ? formatDate(product.reviewedAt) : "\u2014"}.</p>
+                {product.rejectionReason && <div className="ad-detail-block ad-detail-block-danger"><span className="ad-detail-label">Feedback sent</span><p>{product.rejectionReason}</p></div>}
+                <Link to="/admin/supplier-quotations" className="ad-btn ad-btn-outline">Return to queue</Link>
               </div>
             )}
           </section>
-
-          <section className="review-panel">
-            <div className="panel-heading"><span>Review standard</span></div>
-            <ul className="checklist compact">
-              <li>Images show the actual product</li>
-              <li>Specifications are complete</li>
-              <li>Pricing and MOQ are credible</li>
-              <li>Supplier information is coherent</li>
-            </ul>
-          </section>
-        </aside>
+        </div>
       </div>
     </div>
   );

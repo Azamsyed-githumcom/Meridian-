@@ -64,15 +64,46 @@ export function parseJson<T>(value: string, fallback: T): T {
 }
 
 export const statusLabel: Record<string, string> = {
+  DRAFT: "Draft",
   PENDING: "In review",
   APPROVED: "Published",
   REJECTED: "Changes requested",
 };
 
 export const inquiryStatusLabel: Record<string, string> = {
-  NEW: "New",
-  REPLIED: "Replied",
-  CLOSED: "Closed",
+  NEW: "Pending",
+  REPLIED: "Responded",
+  CLOSED: "Rejected",
+};
+
+export const orderStatusLabel: Record<string, string> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  PROCESSING: "Processing",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+export const paymentStatusLabel: Record<string, string> = {
+  UNPAID: "Unpaid",
+  PAID: "Paid",
+  REFUNDED: "Refunded",
+};
+
+export const quotationStatusLabel: Record<string, string> = {
+  NEW: "Needs response",
+  RESPONDED: "Responded",
+  ACCEPTED: "Accepted",
+  DECLINED: "Declined",
+  EXPIRED: "Expired",
+};
+
+export const payoutStatusLabel: Record<string, string> = {
+  PENDING: "Pending",
+  PROCESSING: "Processing",
+  PAID: "Paid",
+  FAILED: "Failed",
 };
 
 export function roleLabel(role: string) {

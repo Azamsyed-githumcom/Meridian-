@@ -4,7 +4,7 @@ import { AuthShell } from "../../components/site/AuthShell.js";
 
 export function RegisterPage() {
   const [searchParams] = useSearchParams();
-  const role = (searchParams.get("role") ?? "BUYER") as "BUYER" | "SUPPLIER";
+  const role = searchParams.get("role") === "SUPPLIER" ? "SUPPLIER" : "BUYER";
   const nextPath = searchParams.get("next") ?? undefined;
 
   return (
@@ -12,7 +12,11 @@ export function RegisterPage() {
       mode="register"
       eyebrow="New account"
       title={<>Create your <em>account.</em></>}
-      intro="Set up a free account to request quotes, track responses and manage your fleet's parts."
+      intro={
+        role === "SUPPLIER"
+          ? "Create a supplier account to list products, manage inquiries and grow your storefront."
+          : "Set up a free account to request quotes, track responses and manage your fleet's parts."
+      }
     >
       <AuthForm mode="register" defaultRole={role} nextPath={nextPath} />
     </AuthShell>

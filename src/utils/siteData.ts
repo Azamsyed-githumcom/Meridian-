@@ -1,3 +1,4 @@
+import type { Category } from "./types.js";
 import { categories } from "./mockData.js";
 import {
   BoxesIcon,
@@ -32,49 +33,51 @@ export type ProductCategory = {
   subcategories: string[];
 };
 
-const categoryMeta: Record<
-  string,
-  { short: string; icon: typeof HydraulicIcon }
-> = {
-  "ground-engaging": {
-    short: "Ground Engaging",
-    icon: GroundEngagingIcon,
-  },
-  hydraulics: {
-    short: "Hydraulics",
-    icon: HydraulicIcon,
-  },
-  undercarriage: {
-    short: "Undercarriage",
-    icon: UndercarriageIcon,
-  },
-  engine: {
-    short: "Engine",
-    icon: EngineIcon,
-  },
-  drivetrain: {
-    short: "Drivetrain",
-    icon: DumpTruckIcon,
-  },
-  "service-tools": {
-    short: "Service & Repair",
-    icon: WrenchIcon,
-  },
+const categoryIcons: Record<string, typeof HydraulicIcon> = {
+  "ground-engaging": GroundEngagingIcon,
+  hydraulics: HydraulicIcon,
+  undercarriage: UndercarriageIcon,
+  engine: EngineIcon,
+  drivetrain: DumpTruckIcon,
+  "service-tools": WrenchIcon,
+};
+
+export const categoryIcon = (slug?: string) =>
+  (slug ? categoryIcons[slug] : undefined) ?? CogIcon;
+
+export const categoryCardsFromApi = (categories: Category[]): ProductCategory[] =>
+  categories.map((category) => {
+    const subcategories = category.subcategories ?? [];
+    return {
+      slug: category.slug,
+      name: category.name,
+      short: category.name,
+      description: category.description,
+      image: category.imageUrl,
+      icon: categoryIcon(category.slug),
+      tags: subcategories.slice(0, 3),
+      subcategories,
+    };
+  });
+
+const categoryShortNames: Record<string, string> = {
+  "ground-engaging": "Ground Engaging",
+  hydraulics: "Hydraulics",
+  undercarriage: "Undercarriage",
+  engine: "Engine",
+  drivetrain: "Drivetrain",
+  "service-tools": "Service & Repair",
 };
 
 export const productCategories: ProductCategory[] = categories.map((category) => {
-  const meta = categoryMeta[category.slug] ?? {
-    short: category.name,
-    icon: CogIcon,
-  };
   const subcategories = category.subcategories ?? [];
   return {
     slug: category.slug,
     name: category.name,
-    short: meta.short,
+    short: categoryShortNames[category.slug] ?? category.name,
     description: category.description,
     image: category.imageUrl,
-    icon: meta.icon,
+    icon: categoryIcon(category.slug),
     tags: subcategories.slice(0, 3),
     subcategories,
   };

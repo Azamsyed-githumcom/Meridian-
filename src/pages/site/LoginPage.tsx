@@ -4,6 +4,8 @@ import { AuthShell } from "../../components/site/AuthShell.js";
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
+  const roleParam = searchParams.get("role");
+  const role = roleParam === "SUPPLIER" ? "SUPPLIER" : "BUYER";
   const nextPath = searchParams.get("next") ?? undefined;
 
   return (
@@ -11,9 +13,13 @@ export function LoginPage() {
       mode="login"
       eyebrow="Account access"
       title={<>Welcome <em>back.</em></>}
-      intro="Sign in to manage quotes, equipment details and part requests."
+      intro={
+        role === "SUPPLIER"
+          ? "Sign in to manage your listings, inquiries and supplier profile."
+          : "Sign in to manage quotes, parts lists and part requests."
+      }
     >
-      <AuthForm mode="login" nextPath={nextPath} />
+      <AuthForm mode="login" defaultRole={role} nextPath={nextPath} />
     </AuthShell>
   );
 }

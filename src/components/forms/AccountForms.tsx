@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
 import { FieldError } from "./FieldError.js";
 import { ArrowRight } from "../Icons.js";
 import type { ApiState } from "@/utils/types.js";
@@ -14,6 +15,7 @@ type ProfileValues = {
 };
 
 export function ProfileForm({ values }: { values: ProfileValues }) {
+  const { refresh } = useAuth();
   const [state, setState] = useState<ApiState>({ status: "idle" });
   const [pending, setPending] = useState(false);
 
@@ -24,6 +26,7 @@ export function ProfileForm({ values }: { values: ProfileValues }) {
     const form = new FormData(e.currentTarget);
     try {
       const res = await api.put<{ status: string; message: string }>("/account/profile", Object.fromEntries(form));
+      await refresh();
       setState({ status: "success", message: res.message });
     } catch (err) {
       if (err instanceof ApiError) setState({ status: "error", message: err.message, errors: err.errors });
@@ -79,10 +82,18 @@ export function PasswordForm() {
   return (
     <form onSubmit={handleSubmit} className="stack-form">
       {state.message && <div className={`form-message ${state.status}`} role="status">{state.message}</div>}
-      <label className="field"><span>Current password</span><input name="currentPassword" type="password" required /><FieldError errors={state.errors?.currentPassword} /></label>
-      <label className="field"><span>New password</span><input name="newPassword" type="password" minLength={8} required /><FieldError errors={state.errors?.newPassword} /></label>
-      <button type="submit" className="button-outline" disabled={pending} aria-busy={pending}>
-        {pending ? "Updating…" : "Update password"}
+      <label className="field">
+        <span>Current password</span>
+        <input name="currentPassword" type="password" autoComplete="current-password" required />
+        <FieldError errors={state.errors?.currentPassword} />
+      </label>
+      <label className="field">
+        <span>New password</span>
+        <input name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+        <FieldError errors={state.errors?.newPassword} />
+      </label>
+      <button type="submit" className="button-dark" disabled={pending} aria-busy={pending}>
+        {pending ? "Updating…" : "Update password"} <ArrowRight className="icon-16" />
       </button>
     </form>
   );

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "@/utils/api.js";
 import { FieldError } from "./FieldError.js";
-import { ArrowRight, Plus } from "../Icons.js";
+import { ArrowRight, Plus, TrashIcon } from "../Icons.js";
 import type { ApiState } from "@/utils/types.js";
 import type { SpecItem } from "@/utils/utils.js";
 
 export type ProductFormValues = {
   id?: string;
+  status?: string;
   name: string;
   summary: string;
   description: string;
@@ -18,6 +19,12 @@ export type ProductFormValues = {
   origin: string;
   images: string[];
   specs: SpecItem[];
+  partNumber?: string;
+  manufacturer?: string;
+  equipmentBrand?: string;
+  equipmentModel?: string;
+  partType?: string;
+  availability?: string;
 };
 
 export function ProductForm({
@@ -29,9 +36,10 @@ export function ProductForm({
 }) {
   const navigate = useNavigate();
   const [state, setState] = useState<ApiState>({ status: "idle" });
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"draft" | "submit" | null>(null);
   const [existing, setExisting] = useState(values.images);
   const [previews, setPreviews] = useState<{ url: string; name: string }[]>([]);
+  const [urlText, setUrlText] = useState("");
   const previewUrls = useRef<string[]>([]);
   const [specs, setSpecs] = useState<SpecItem[]>(
     values.specs.length ? values.specs : [{ label: "", value: "" }, { label: "", value: "" }],
@@ -41,101 +49,175 @@ export function ProductForm({
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setPending(true);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const action = submitter?.value === "draft" ? "draft" : "submit";
+    setPending(action);
     setState({ status: "idle" });
 
     const rawForm = new FormData(e.currentTarget);
     const form = new FormData();
 
-    // Core fields
     for (const [key, val] of rawForm.entries()) {
-      if (key !== "images" && key !== "existingImages" && key !== "specLabel" && key !== "specValue") {
+      if (key !== "images" && key !== "existingImages" && key !== "specLabel" && key !== "specValue" && key !== "action") {
         form.append(key, val);
       }
     }
+    form.set("action", action);
     if (values.id) form.set("id", values.id);
-
-    // Existing images
     form.set("existingImages", JSON.stringify(existing));
 
-    // New image files
     const fileInput = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name="images"]');
     if (fileInput?.files) {
       for (const file of Array.from(fileInput.files)) {
         form.append("images", file);
       }
     }
+    if (urlText.trim()) form.set("imageUrls", urlText);
 
-    // Image URLs
-    const urlsValue = rawForm.get("imageUrls");
-    if (urlsValue) form.set("imageUrls", String(urlsValue));
-
-    // Specs
     specs.forEach((spec) => {
-      form.append("specLabel", spec.label);
-      form.append("specValue", spec.value);
+      if (spec.label.trim() || spec.value.trim()) {
+        form.append("specLabel", spec.label);
+        form.append("specValue", spec.value);
+      }
     });
 
     try {
       if (values.id) {
         await api.putForm<{ status: string }>(`/products/${values.id}`, form);
-        navigate("/dashboard/products?updated=1");
+        navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?updated=1");
       } else {
         await api.postForm<{ status: string }>("/products", form);
-        navigate("/dashboard/products?submitted=1");
+        navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?submitted=1");
       }
     } catch (err) {
       if (err instanceof ApiError) setState({ status: "error", message: err.message, errors: err.errors });
       else setState({ status: "error", message: "Something went wrong. Please try again." });
-      setPending(false);
+      setPending(null);
     }
   };
 
+  const removePreview = (url: string) => {
+    URL.revokeObjectURL(url);
+    previewUrls.current = previewUrls.current.filter((u) => u !== url);
+    setPreviews((curr) => curr.filter((p) => p.url !== url));
+  };
+
+  const canSaveDraft = !values.id || values.status === "DRAFT" || values.status === "REJECTED";
+
   return (
-    <form onSubmit={handleSubmit} className="product-form">
-      {state.message && <div className={`form-message ${state.status}`} role="status">{state.message}</div>}
+    <form onSubmit={handleSubmit} className="product-form sd-product-form" noValidate={false}>
+      {state.message && <div className={`form-message ${state.status}`} role="alert">{state.message}</div>}
 
       <div className="product-form-layout">
         <div className="product-form-main">
           <section className="form-section">
-            <div className="form-section-head"><span>01</span><div><h2>The product</h2><p>How it appears in the public catalogue.</p></div></div>
+            <div className="form-section-head">
+              <span>01</span>
+              <div><h2>Product identity</h2><p>Name the part and map it to the machines it fits.</p></div>
+            </div>
             <label className="field">
-              <span>Product name</span>
+              <span>Product name *</span>
               <input name="name" defaultValue={values.name} placeholder="e.g. K3V112DTP Hydraulic Pump" required />
+              <small className="sd-hint">Use the exact part name buyers are likely to search for.</small>
               <FieldError errors={state.errors?.name} />
             </label>
+            <div className="form-row three">
+              <label className="field">
+                <span>Part number / SKU</span>
+                <input name="partNumber" defaultValue={values.partNumber ?? ""} placeholder="e.g. K3V112DTP-9N" />
+                <FieldError errors={state.errors?.partNumber} />
+              </label>
+              <label className="field">
+                <span>Manufacturer / brand</span>
+                <input name="manufacturer" defaultValue={values.manufacturer ?? ""} placeholder="e.g. Kawasaki" />
+                <FieldError errors={state.errors?.manufacturer} />
+              </label>
+              <label className="field">
+                <span>Part type</span>
+                <input name="partType" defaultValue={values.partType ?? ""} placeholder="e.g. Hydraulic pump" />
+                <FieldError errors={state.errors?.partType} />
+              </label>
+            </div>
+            <div className="form-row three">
+              <label className="field">
+                <span>Category *</span>
+                <select name="categoryId" defaultValue={values.categoryId} required>
+                  <option value="">Select a category</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <FieldError errors={state.errors?.categoryId} />
+              </label>
+              <label className="field">
+                <span>Machine brand</span>
+                <input name="equipmentBrand" defaultValue={values.equipmentBrand ?? ""} placeholder="e.g. Komatsu" />
+                <FieldError errors={state.errors?.equipmentBrand} />
+              </label>
+              <label className="field">
+                <span>Machine model</span>
+                <input name="equipmentModel" defaultValue={values.equipmentModel ?? ""} placeholder="e.g. PC200-8" />
+                <FieldError errors={state.errors?.equipmentModel} />
+              </label>
+            </div>
             <label className="field">
-              <span>Short summary</span>
+              <span>Short summary *</span>
               <input name="summary" defaultValue={values.summary} maxLength={180} placeholder="One precise sentence for the catalogue." required />
+              <small className="sd-hint">Up to 180 characters. This appears at the top of your listing.</small>
               <FieldError errors={state.errors?.summary} />
             </label>
             <label className="field">
-              <span>Full description</span>
+              <span>Full description *</span>
               <textarea name="description" rows={6} defaultValue={values.description} placeholder="Application, fitment, materials, condition and included components." required />
+              <small className="sd-hint">Explain the application, fitment, condition and what is included.</small>
               <FieldError errors={state.errors?.description} />
             </label>
-            <label className="field">
-              <span>Category</span>
-              <select name="categoryId" defaultValue={values.categoryId} required>
-                <option value="">Select a category</option>
-                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <FieldError errors={state.errors?.categoryId} />
-            </label>
           </section>
 
           <section className="form-section">
-            <div className="form-section-head"><span>02</span><div><h2>Commercial detail</h2><p>What a buyer needs before making contact.</p></div></div>
-            <div className="form-row three">
-              <label className="field"><span>Unit price (CAD)</span><input name="price" type="number" min="0" step="0.01" defaultValue={values.price} required /><FieldError errors={state.errors?.price} /></label>
-              <label className="field"><span>Minimum order</span><input name="moq" type="number" min="1" defaultValue={values.moq} required /><FieldError errors={state.errors?.moq} /></label>
-              <label className="field"><span>Lead time</span><input name="leadTime" defaultValue={values.leadTime} placeholder="6–8 weeks" required /><FieldError errors={state.errors?.leadTime} /></label>
+            <div className="form-section-head">
+              <span>02</span>
+              <div><h2>Pricing &amp; availability</h2><p>Commercial terms buyers use to evaluate your offer.</p></div>
             </div>
-            <label className="field"><span>Country of origin</span><input name="origin" defaultValue={values.origin} placeholder="e.g. Canada" /><FieldError errors={state.errors?.origin} /></label>
+            <div className="form-row three">
+              <label className="field">
+                <span>Unit price (CAD) *</span>
+                <input name="price" type="number" inputMode="decimal" min="0" step="0.01" defaultValue={values.price} required />
+                <small className="sd-hint">Price per unit in Canadian dollars.</small>
+                <FieldError errors={state.errors?.price} />
+              </label>
+              <label className="field">
+                <span>Minimum order *</span>
+                <input name="moq" type="number" inputMode="numeric" min="1" defaultValue={values.moq} required />
+                <FieldError errors={state.errors?.moq} />
+              </label>
+              <label className="field">
+                <span>Availability</span>
+                <select name="availability" defaultValue={values.availability ?? "IN_STOCK"}>
+                  <option value="IN_STOCK">In stock</option>
+                  <option value="LIMITED">Limited stock</option>
+                  <option value="ON_REQUEST">Available on request</option>
+                </select>
+              </label>
+            </div>
+            <div className="form-row two">
+              <label className="field">
+                <span>Lead time *</span>
+                <input name="leadTime" defaultValue={values.leadTime} placeholder="e.g. 6–8 weeks" required />
+                <small className="sd-hint">Typical dispatch time after an order is confirmed.</small>
+                <FieldError errors={state.errors?.leadTime} />
+              </label>
+              <label className="field">
+                <span>Country of origin</span>
+                <input name="origin" defaultValue={values.origin} placeholder="e.g. Canada" />
+                <FieldError errors={state.errors?.origin} />
+              </label>
+            </div>
           </section>
 
           <section className="form-section">
-            <div className="form-section-head"><span>03</span><div><h2>Photography</h2><p>Upload up to six images, or paste links below.</p></div></div>
+            <div className="form-section-head">
+              <span>03</span>
+              <div><h2>Product media</h2><p>Upload up to eight images, or paste links below.</p></div>
+            </div>
             <label className="upload-zone">
               <input
                 type="file"
@@ -143,7 +225,7 @@ export function ProductForm({
                 accept="image/*"
                 multiple
                 onChange={(e) => {
-                  const files = Array.from(e.target.files ?? []).slice(0, 6);
+                  const files = Array.from(e.target.files ?? []).slice(0, Math.max(0, 8 - existing.length));
                   previewUrls.current.forEach((u) => URL.revokeObjectURL(u));
                   const next = files.map((f) => ({ url: URL.createObjectURL(f), name: f.name }));
                   previewUrls.current = next.map((p) => p.url);
@@ -152,31 +234,36 @@ export function ProductForm({
               />
               <span className="upload-icon"><Plus className="icon-20" /></span>
               <strong>Choose product images</strong>
-              <small>JPG, PNG or WebP · up to 5 MB each</small>
+              <small>JPG, PNG or WebP · up to 5 MB each · up to 8 images</small>
+              <span className="sd-upload-count">{existing.length + previews.length} of 8 added</span>
             </label>
 
             {(existing.length > 0 || previews.length > 0) && (
               <div className="image-preview-grid">
                 {existing.map((img) => (
-                  <label className="image-preview" key={img}>
+                  <div className="image-preview" key={img}>
                     <img src={img} alt="Existing product image" style={{ objectFit: "cover", width: "100%", height: "100%", position: "absolute", inset: 0 }} />
-                    <input
-                      type="checkbox"
-                      checked
-                      onChange={(e) =>
-                        setExisting((curr) =>
-                          e.target.checked ? [...curr, img] : curr.filter((x) => x !== img),
-                        )
-                      }
-                      aria-label="Keep this image"
-                    />
-                    <span>Keep</span>
-                  </label>
+                    <button
+                      type="button"
+                      className="image-preview-remove"
+                      onClick={() => setExisting((curr) => curr.filter((x) => x !== img))}
+                      aria-label="Remove image"
+                    >
+                      <TrashIcon className="icon-14" />
+                    </button>
+                  </div>
                 ))}
                 {previews.map((p) => (
                   <div className="image-preview" key={p.url}>
                     <img src={p.url} alt={p.name} style={{ objectFit: "cover", width: "100%", height: "100%" }} />
-                    <span>New</span>
+                    <button
+                      type="button"
+                      className="image-preview-remove"
+                      onClick={() => removePreview(p.url)}
+                      aria-label="Remove new image"
+                    >
+                      <TrashIcon className="icon-14" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -184,12 +271,21 @@ export function ProductForm({
 
             <label className="field">
               <span>Or add image links</span>
-              <textarea name="imageUrls" rows={3} placeholder="One URL per line" />
+              <textarea
+                name="imageUrls"
+                rows={3}
+                value={urlText}
+                onChange={(e) => setUrlText(e.target.value)}
+                placeholder="One URL per line"
+              />
             </label>
           </section>
 
           <section className="form-section">
-            <div className="form-section-head"><span>04</span><div><h2>Specifications</h2><p>Measurable facts reviewers and buyers can compare.</p></div></div>
+            <div className="form-section-head">
+              <span>04</span>
+              <div><h2>Specifications</h2><p>Measurable facts reviewers and buyers can compare.</p></div>
+            </div>
             <div className="spec-rows">
               {specs.map((spec, i) => (
                 <div className="spec-row" key={i}>
@@ -224,18 +320,29 @@ export function ProductForm({
             <ul className="checklist">
               <li>Clear, unretouched product images</li>
               <li>Complete material and dimension data</li>
+              <li>Accurate machine fitment details</li>
               <li>Realistic pricing and lead time</li>
-              <li>Accurate category and origin</li>
             </ul>
-            <p>Submitted products are private until an administrator approves them.</p>
+            <p>Submitted products stay private until an administrator approves them.</p>
           </div>
-          <div className="side-card">
-            <span className="section-number">Submission status</span>
-            <p>{values.id ? "Resubmitting will return this product to review. If it was published, it will be hidden until approved again." : "This product will enter the review queue. You can track its status from your products list."}</p>
-            <button type="submit" className="button-dark wide" disabled={pending} aria-busy={pending}>
-              {pending ? "Submitting…" : values.id ? "Save & resubmit" : "Submit for review"} <ArrowRight className="icon-16" />
-            </button>
-            <Link to="/dashboard/products" className="text-link">Cancel</Link>
+          <div className="side-card sd-submit-card">
+            <span className="section-number">Publishing options</span>
+            <p>
+              {values.id
+                ? "Saving a draft keeps the listing private. Submitting sends it to the admin review queue."
+                : "Save a draft to finish later, or submit now to enter the admin review queue."}
+            </p>
+            <div className="sd-form-actions">
+              {canSaveDraft && (
+                <button type="submit" name="action" value="draft" formNoValidate className="sd-btn sd-btn-ghost wide" disabled={pending !== null}>
+                  {pending === "draft" ? "Saving draft…" : "Save as Draft"}
+                </button>
+              )}
+              <button type="submit" name="action" value="submit" className="sd-btn sd-btn-primary wide sd-btn-lg" disabled={pending !== null} aria-busy={pending === "submit"}>
+                {pending === "submit" ? "Submitting…" : values.id ? "Save & Submit for Approval" : "Submit for Approval"} <ArrowRight className="sd-icon" />
+              </button>
+            </div>
+            <Link to="/dashboard/products" className="sd-form-cancel">Cancel and return to products</Link>
           </div>
         </aside>
       </div>
