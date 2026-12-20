@@ -9,6 +9,10 @@ npm install
 npm run dev
 ```
 
+## Deploy to Netlify
+
+Use `npm run build` as the build command and `dist` as the publish directory. The `public/_redirects` rule is copied into the build output and serves the React app for direct requests to client-side routes, so refreshing a nested page does not return Netlify's 404 page.
+
 ## Data and authentication
 
 The frontend talks to the API through `src/utils/api.ts`. No demo products or demo suppliers are seeded: the catalogue contains only admin-created categories and supplier submissions that an admin has approved. A fresh local build therefore starts with an empty public catalogue, supplier directory and category navigation until an admin adds categories and approves products.
