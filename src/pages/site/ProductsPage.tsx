@@ -1,45 +1,50 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { CatalogueSearch } from "@/components/CatalogueSearch.js";
+import { CategoryPicture } from "@/components/CategoryPicture.js";
 import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, ArrowUpRight, SearchIcon } from "@/components/Icons.js";
-import { categoryCardsFromApi } from "@/utils/siteData.js";
-import type { Category, Product } from "@/utils/types.js";
-
-type CatalogueData = { products: Product[]; categories?: Category[] };
-
-const EMPTY_PRODUCTS: Product[] = [];
-const EMPTY_CATEGORIES: Category[] = [];
+import { productCategories } from "@/utils/siteData.js";
+import { loadCatalogue, type CataloguePart } from "@/utils/catalogue.js";
 
 export function ProductsPage() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const legacyCategory = params.get("category");
   const legacyQuery = params.get("q");
-  const [data, setData] = useState<CatalogueData | null>(null);
+  const [products, setProducts] = useState<CataloguePart[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     let active = true;
-    api.get<CatalogueData>("/products/all")
+    loadCatalogue()
       .then((next) => {
         if (!active) return;
-        setData({ products: next.products ?? [], categories: next.categories ?? [] });
+        setProducts(next);
       })
-      .catch(() => { if (active) setFailed(true); });
+      .catch((error: unknown) => {
+        console.error(error);
+        if (active) setFailed(true);
+      });
     return () => { active = false; };
   }, []);
 
-  const products = data?.products ?? EMPTY_PRODUCTS;
-  const categories = data?.categories ?? EMPTY_CATEGORIES;
-  const categoryCards = useMemo(() => categoryCardsFromApi(categories), [categories]);
   const countByCategory = (slug: string) =>
-    products.filter((product) => product.category?.slug === slug).length;
+    (products ?? []).filter((product) => product.categorySlug === slug).length;
 
   if (legacyQuery) {
     return <Navigate to={`/products/all?q=${encodeURIComponent(legacyQuery)}`} replace />;
   }
-  if (legacyCategory && categoryCards.some((category) => category.slug === legacyCategory)) {
-    return <Navigate to={`/products/category/${legacyCategory}`} replace />;
+  const legacyCategoryMap: Record<string, string> = {
+    hydraulics: "hydraulic-components",
+    engine: "engine-components",
+    undercarriage: "undercarriage-track-components",
+    drivetrain: "transmission-drivetrain",
+  };
+  const categoryRedirect = legacyCategoryMap[legacyCategory ?? ""];
+  if (categoryRedirect) {
+    return <Navigate to={`/products/category/${categoryRedirect}`} replace />;
   }
 
   return (
@@ -47,13 +52,13 @@ export function ProductsPage() {
       <SiteHero
         eyebrow="Products"
         title={<>Parts that keep <em>heavy equipment moving.</em></>}
-        intro="A specialist catalogue of ground engaging tools, hydraulics, undercarriage, engine, drivetrain and service parts — each matched to your machine and confirmed before it ships."
+        intro="Explore the supplied industrial parts catalogue across 14 categories. Send a part number and machine model to request confirmed fitment and pricing."
         image="/images/hero-desktop.webp"
         imageAlt="Heavy equipment working on a large industrial site"
         badge={{
-          kicker: `${categoryCards.length} core categories`,
-          title: "Every system covered",
-          text: "Fitment-checked parts ready to dispatch",
+          kicker: `${productCategories.length} categories`,
+          title: "Catalogue parts",
+          text: "Source details preserved and fitment confirmed on request",
         }}
         crumbs={[{ label: "Products" }]}
       >
@@ -65,23 +70,36 @@ export function ProductsPage() {
         </Link>
       </SiteHero>
 
+      <div className="catalogue-sticky-search">
+        <div className="ns-container">
+          <CatalogueSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onSubmit={(value) => navigate(`/products/all${value.trim() ? `?q=${encodeURIComponent(value.trim())}` : ""}`)}
+            parts={products}
+            placeholder="Search part number, name, manufacturer or model"
+            className="catalogue-sticky-search__box"
+          />
+        </div>
+      </div>
+
       <section id="catalogue" className="pg-section pg-anchor">
         <div className="ns-container">
           <SectionHead
             eyebrow="Shop by category"
             title={<>Every system, <em>covered.</em></>}
-            intro={`${categoryCards.length} core categories spanning hydraulics, undercarriage, ground engaging tools, engines, drivetrain and service parts.`}
+            intro="Browse the parts identified from the supplied industrial catalogue. Parts without a confident category are held for review."
           />
 
-          {!data && !failed ? (
+          {!products && !failed ? (
             <div className="pg-grid pg-grid--3" aria-hidden="true">
               {Array.from({ length: 6 }).map((_, index) => (
                 <div key={index} className="pg-catalog-skeleton" />
               ))}
             </div>
-          ) : categoryCards.length ? (
+          ) : !failed ? (
             <div className="pg-grid pg-grid--3">
-              {categoryCards.map((category) => (
+              {productCategories.map((category) => (
                 <Link
                   to={`/products/category/${category.slug}`}
                   className="pg-card pg-card--category"
@@ -89,8 +107,11 @@ export function ProductsPage() {
                   aria-label={`Browse ${category.name}`}
                 >
                   <div className="pg-card__media">
-                    <img src={category.image} alt={category.name} loading="lazy" />
-                    <span className="pg-card__count">{countByCategory(category.slug)} parts</span>
+                    <CategoryPicture
+                      category={category}
+                      sizes="(max-width: 720px) 100vw, (max-width: 1080px) 50vw, 380px"
+                    />
+                    <span className="pg-card__count">{products ? `${countByCategory(category.slug)} parts` : "Loading parts"}</span>
                   </div>
                   <div className="pg-card__body">
                     <span className="pg-card__icon"><category.icon /></span>
@@ -109,7 +130,7 @@ export function ProductsPage() {
           ) : (
             <div className="pg-empty">
               <h2>{failed ? "Categories could not be loaded." : "No categories have been published yet."}</h2>
-              <p>Categories are added by our team. Search the full catalogue or send a part number to a specialist in the meantime.</p>
+              <p>The category catalogue could not be loaded. Please try again or send a part number to a specialist.</p>
               <div className="pg-empty__actions">
                 <Link to="/products/all" className="ns-btn ns-btn--ghost">Search all products</Link>
                 <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>

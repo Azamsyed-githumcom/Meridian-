@@ -12,16 +12,22 @@ import {
   TrashIcon,
 } from "@/components/Icons.js";
 import { formatPrice, parseJson } from "@/utils/utils.js";
+import {
+  catalogueCategoryBySlug,
+  isCataloguePartProduct,
+} from "@/utils/catalogue.js";
 
 export function BuyerSavedPage() {
   const { items, count, remove, setQuantity, clear } = useCart();
-  const pricedItems = items.filter(({ product }) => product.price > 0);
+  const pricedItems = items.filter(({ product }) =>
+    !isCataloguePartProduct(product) && product.price > 0);
   const allPriced = items.length > 0 && pricedItems.length === items.length;
-  const pricedTotal = pricedItems.reduce(
-    (total, { product, quantity }) => total + product.price * quantity,
-    0,
-  );
-  const currency = pricedItems[0]?.product.currency ?? "CAD";
+  const pricedTotal = pricedItems.reduce((total, { product, quantity }) =>
+    !isCataloguePartProduct(product) ? total + product.price * quantity : total, 0);
+  const firstPricedItem = pricedItems[0];
+  const currency = firstPricedItem && !isCataloguePartProduct(firstPricedItem.product)
+    ? firstPricedItem.product.currency
+    : "CAD";
 
   return (
     <div className="bd-page">
@@ -56,33 +62,39 @@ export function BuyerSavedPage() {
 
             <div className="bd-saved-list">
               {items.map(({ product, quantity }) => {
-                const image = parseJson<string[]>(product.images, [])[0];
-                const lineTotal = product.price > 0 ? product.price * quantity : null;
+                const isCataloguePart = isCataloguePartProduct(product);
+                const image = isCataloguePart ? product.image : parseJson<string[]>(product.images, [])[0];
+                const lineTotal = !isCataloguePart && product.price > 0 ? product.price * quantity : null;
+                const categoryName = isCataloguePart
+                  ? catalogueCategoryBySlug(product.categorySlug)?.name ?? "Parts catalogue"
+                  : product.category?.name ?? "Parts";
                 return (
                   <article className="bd-saved-item" key={product.id}>
                     <Link to={`/products/${product.slug}`} className="bd-saved-item__media">
                       {image ? (
                         <img src={image} alt={product.name} loading="lazy" />
                       ) : (
-                        <span>Hammer Industrial</span>
+                        <span>{isCataloguePart ? "Product image not provided" : "Hammer Industrial"}</span>
                       )}
                     </Link>
                     <div className="bd-saved-item__info">
                       <span className="bd-saved-item__kicker">
-                        {product.category?.name ?? "Parts"}
+                        {categoryName}
                         {product.partNumber ? ` · ${product.partNumber}` : ""}
                       </span>
                       <h3>
                         <Link to={`/products/${product.slug}`}>{product.name}</Link>
                       </h3>
                       <p className="bd-saved-item__supplier">
-                        {product.supplier?.supplierProfile?.companyName ??
-                          product.supplier?.company ??
-                          "Verified supplier"}
+                        {isCataloguePart
+                          ? product.manufacturer || "Manufacturer not provided"
+                          : product.supplier?.supplierProfile?.companyName ??
+                            product.supplier?.company ??
+                            "Verified supplier"}
                       </p>
                       <div className="bd-saved-item__meta">
-                        <span>{product.leadTime ? `Lead time ${product.leadTime}` : "Lead time on request"}</span>
-                        {product.moq > 1 && <span>MOQ {product.moq}</span>}
+                        <span>{isCataloguePart ? "Lead time not provided" : product.leadTime ? `Lead time ${product.leadTime}` : "Lead time on request"}</span>
+                        {!isCataloguePart && product.moq > 1 && <span>MOQ {product.moq}</span>}
                       </div>
                     </div>
                     <div className="bd-saved-item__qty">
@@ -97,11 +109,11 @@ export function BuyerSavedPage() {
                       <span className="bd-saved-item__label">Subtotal</span>
                       <strong>
                         {lineTotal !== null
-                          ? formatPrice(lineTotal, product.currency)
+                          ? formatPrice(lineTotal, isCataloguePart ? "CAD" : product.currency)
                           : "Price on request"}
                       </strong>
                       <small>
-                        {product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}
+                        {!isCataloguePart && product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}
                       </small>
                     </div>
                     <button

@@ -1,6 +1,7 @@
 ﻿import type {
   ActivityLog,
   AdminBuyerRecord,
+  AdminLeadUser,
   AdminNavCounts,
   AdminOrder,
   AdminOverview,
@@ -17,6 +18,9 @@
   PaymentStatus,
   Product,
   ProductStatus,
+  QuotationItem,
+  QuotationLeadStatus,
+  QuotationPricing,
   QuotationStatus,
   SupplierConversation,
   SupplierMessage,
@@ -588,11 +592,69 @@ function quotationProductMeta(row: QuotationRow) {
   };
 }
 
+const QUOTATION_LEAD_STATUS_VALUES: QuotationLeadStatus[] = [
+  "NEW_REQUEST",
+  "UNDER_REVIEW",
+  "PRICING_PREPARED",
+  "SENT_TO_CUSTOMER",
+  "FOLLOW_UP_REQUIRED",
+  "CLOSED",
+];
+
+function quotationLeadStatusOf(row: QuotationRow): QuotationLeadStatus {
+  if (row.status === "ACCEPTED" || row.status === "DECLINED" || row.status === "EXPIRED") return "CLOSED";
+  if (row.leadStatus && QUOTATION_LEAD_STATUS_VALUES.includes(row.leadStatus)) return row.leadStatus;
+  if (row.status === "RESPONDED") return "PRICING_PREPARED";
+  return "NEW_REQUEST";
+}
+
+function quotationItemsOf(row: QuotationRow): QuotationItem[] {
+  if (Array.isArray(row.items) && row.items.length) {
+    return row.items.map((item, index) => {
+      const rawItemProduct = item.productId ? getRawProductById(item.productId) : null;
+      const rawItemImage = rawItemProduct ? parseJson<string[]>(rawItemProduct.images, [])[0] ?? null : null;
+      return {
+        ...item,
+        id: item.id || `${row.id}-item-${index + 1}`,
+        quantity: Math.max(1, intValue(item.quantity, 1)),
+        specifications: Array.isArray(item.specifications) ? item.specifications : [],
+        image: item.image ?? rawItemImage ?? null,
+      };
+    });
+  }
+  const raw = row.productId ? getRawProductById(row.productId) : null;
+  const product = raw ? hydrateProduct(raw) : null;
+  const image = product ? parseJson<string[]>(product.images, [])[0] ?? null : null;
+  const specs = product ? parseJson<{ label: string; value: string }[]>(product.specifications, []) : [];
+  return [{
+    id: `${row.id}-item`,
+    productId: row.productId ?? null,
+    name: row.productName || "Quotation request",
+    slug: product?.slug ?? row.productSlug ?? null,
+    partNumber: row.partNumber ?? product?.partNumber ?? null,
+    manufacturer: product?.manufacturer ?? null,
+    model: product?.equipmentModel || product?.equipmentBrand || null,
+    quantity: Math.max(1, row.quantity || 1),
+    specifications: Array.isArray(specs) ? specs : [],
+    image: image ?? row.productImage ?? null,
+    note: row.message || null,
+  }];
+}
+
+function quotationItemSubtotal(row: QuotationRow) {
+  return quotationItemsOf(row).reduce((sum, item) => sum + Math.max(1, item.quantity), 0);
+}
+
 function buyerQuotationView(row: QuotationRow): BuyerQuotation {
   const supplier = row.supplierId ? findUser(row.supplierId) : null;
+  const { internalNotes: _internalNotes, linkedBy: _linkedBy, submissionId: _submissionId, ...safe } = row;
   return {
-    ...row,
+    ...safe,
     ...quotationProductMeta(row),
+    items: quotationItemsOf(row),
+    pricing: row.pricing && !row.pricing.isDraft ? row.pricing : null,
+    leadStatus: quotationLeadStatusOf(row),
+    isGuest: row.isGuest ?? !row.buyerId,
     supplierId: row.supplierId || "",
     supplier: supplier ? buyerSupplierRefFromUser(supplier) : GENERAL_SUPPLIER_REF,
   };
@@ -602,9 +664,178 @@ function adminQuotationView(row: QuotationRow): AdminQuotation {
   return {
     ...row,
     ...quotationProductMeta(row),
+    items: quotationItemsOf(row),
+    leadStatus: quotationLeadStatusOf(row),
+    isGuest: row.isGuest ?? !row.buyerId,
     supplierId: row.supplierId || "",
     supplier: supplier ? buyerSupplierRefFromUser(supplier) : null,
   };
+}
+
+function buildPricingUpdate(q: QuotationRow, data: Record<string, unknown>, forceReady = false) {
+  const items = quotationItemsOf(q);
+  const source = data.pricing !== undefined ? asObj(data.pricing) : data;
+  const pricesInput = Array.isArray(source.items) ? source.items : Array.isArray(data.prices) ? data.prices : [];
+  const isDraft = forceReady ? false : boolValue(source.isDraft ?? data.isDraft, false);
+  const priceMap = new Map<string, number>();
+  const errors: Record<string, string[]> = {};
+  for (const rawLine of pricesInput) {
+    const line = asObj(rawLine);
+    const lineId = text(line.itemId || line.id);
+    if (!lineId) continue;
+    const unit = numberValue(line.unitPrice ?? line.price, 0);
+    if (unit < 0) errors.prices = ["Unit prices cannot be negative."];
+    priceMap.set(lineId, round2(Math.max(0, unit)));
+  }
+  if (!pricesInput.length) errors.prices = ["Provide pricing for the requested items."];
+  if (!isDraft) {
+    const missing = items.filter((item) => (priceMap.get(item.id) ?? 0) <= 0);
+    if (missing.length) errors.prices = [`Enter a unit price greater than zero for all ${items.length} item${items.length === 1 ? "" : "s"}.`];
+  }
+  if (Object.keys(errors).length) throw new ApiError("Please correct the pricing fields.", 422, errors);
+  const lines = items.map((item) => {
+    const unitPrice = priceMap.get(item.id) ?? 0;
+    return { itemId: item.id, unitPrice, total: round2(unitPrice * Math.max(1, item.quantity)) };
+  });
+  const subtotal = round2(lines.reduce((sum, line) => sum + line.total, 0));
+  const shipping = round2(Math.max(0, numberValue(source.shipping ?? data.shipping, 0)));
+  const taxRate = Math.max(0, Math.min(100, numberValue(source.taxRate ?? data.taxRate, 0)));
+  const taxAmount = round2(subtotal * (taxRate / 100));
+  const total = round2(subtotal + shipping + taxAmount);
+  const currency = (text(source.currency ?? data.currency, "CAD") || "CAD").toUpperCase();
+  const now = nowIso();
+  const pricing: QuotationPricing = {
+    items: lines,
+    subtotal,
+    shipping,
+    taxRate,
+    taxAmount,
+    total,
+    currency,
+    deliveryTime: optional(source.deliveryTime ?? data.deliveryTime),
+    paymentTerms: optional(source.paymentTerms ?? data.paymentTerms),
+    notes: optional(source.notes ?? data.notes),
+    isDraft,
+    preparedAt: isDraft ? (q.pricing?.preparedAt ?? null) : now,
+    updatedAt: now,
+  };
+  return { pricing, lines, isDraft, items, now };
+}
+
+function applyReadyPricing(q: QuotationRow, pricing: QuotationPricing, lines: QuotationPricing["items"], items: QuotationItem[], now: string) {
+  q.pricing = pricing;
+  q.items = items;
+  q.leadStatus = "PRICING_PREPARED";
+  q.status = "RESPONDED";
+  q.quotedPrice = lines.length === 1 ? lines[0].unitPrice : round2(pricing.subtotal / Math.max(1, quotationItemSubtotal(q)));
+  q.quotedLeadTime = pricing.deliveryTime ?? q.quotedLeadTime ?? null;
+  q.quotedAvailability = q.quotedAvailability || "Available on request";
+  q.quotedDelivery = pricing.deliveryTime ?? q.quotedDelivery ?? null;
+  q.responseMessage = pricing.notes ?? q.responseMessage ?? null;
+  q.respondedAt = q.respondedAt || now;
+  q.quotedBy = "ADMIN";
+  q.adminDecision = "APPROVED";
+  q.adminDecisionAt = q.adminDecisionAt || now;
+  q.rejectionReason = null;
+  if (pricing.notes) q.notes = pricing.notes;
+}
+
+function normalizeLeadName(value: unknown) {
+  return text(value).replace(/\s+/g, " ").toLowerCase();
+}
+function normalizeLeadEmail(value: unknown) {
+  return text(value).toLowerCase();
+}
+function normalizeLeadPhone(value: unknown) {
+  const digits = text(value).replace(/\D/g, "");
+  return digits.startsWith("00") ? digits.slice(2) : digits;
+}
+function leadCustomerKey(row: QuotationRow) {
+  return JSON.stringify([
+    normalizeLeadName(row.buyerName),
+    normalizeLeadEmail(row.buyerEmail),
+    normalizeLeadPhone(row.buyerPhone),
+  ]);
+}
+function buildAdminLeadUser(id: string, inputRows: QuotationRow[]): AdminLeadUser {
+  const rows = [...inputRows].sort((a, b) => compareDateDesc(a.createdAt, b.createdAt));
+  const latest = rows[0];
+  const first = rows[rows.length - 1];
+  const email = normalizeLeadEmail(rows.map((row) => row.buyerEmail).find(Boolean));
+  const company = rows.map((row) => text(row.buyerCompany)).find((value) => value && value !== "Individual buyer")
+    ?? rows.map((row) => text(row.buyerCompany)).find(Boolean)
+    ?? null;
+  return {
+    id,
+    name: rows.map((row) => text(row.buyerName)).find(Boolean) || email.split("@")[0],
+    email,
+    phone: rows.map((row) => row.buyerPhone).find(Boolean) ?? null,
+    company,
+    country: rows.map((row) => text(row.country || row.deliveryLocation)).find(Boolean) ?? null,
+    requestCount: rows.length,
+    totalQuantity: rows.reduce((sum, row) => sum + Math.max(1, row.quantity || 1), 0),
+    openRequests: rows.filter((row) => !["SENT_TO_CUSTOMER", "CLOSED"].includes(quotationLeadStatusOf(row))).length,
+    latestRequestId: latest.id,
+    latestReference: latest.reference,
+    latestRequestProduct: latest.productName || quotationItemsOf(latest)[0]?.name || "Quotation request",
+    latestRequestAt: latest.createdAt,
+    latestLeadStatus: quotationLeadStatusOf(latest),
+    firstRequestAt: first.createdAt,
+  };
+}
+
+function buildQuotationItems(input: unknown): QuotationItem[] {
+  if (!Array.isArray(input)) return [];
+  const out: QuotationItem[] = [];
+  for (const rawItem of input) {
+    const item = asObj(rawItem);
+    const productId = optional(item.productId);
+    const rawProduct = productId ? getRawProductById(productId) : null;
+    const product = rawProduct ? hydrateProduct(rawProduct) : null;
+    const name = text(item.name, product?.name || "");
+    if (!name) continue;
+    const specs = parseSpecs(item.specifications);
+    const image = optional(item.image) ?? (product ? parseJson<string[]>(product.images, [])[0] ?? null : null);
+    out.push({
+      id: uid("qitem"),
+      productId: product?.id ?? productId,
+      name,
+      slug: optional(item.slug) ?? product?.slug ?? null,
+      partNumber: optional(item.partNumber) ?? product?.partNumber ?? null,
+      manufacturer: optional(item.manufacturer) ?? product?.manufacturer ?? null,
+      model: optional(item.model) ?? (product ? [product.equipmentBrand, product.equipmentModel].filter(Boolean).join(" · ") || null : null),
+      quantity: Math.max(1, Math.min(9999, intValue(item.quantity, 1))),
+      specifications: specs,
+      image,
+      note: optional(item.note),
+    });
+  }
+  return out;
+}
+
+function linkQuotationsToBuyer(buyer: UserRow, actorId: string | null = null) {  const email = buyer.email.toLowerCase();
+  const list = quotations();
+  let changed = false;
+  const now = nowIso();
+  for (const q of list) {
+    if ((q.buyerEmail || "").toLowerCase() !== email) continue;
+    if (q.buyerId === buyer.id && q.isGuest === false) continue;
+    q.buyerId = buyer.id;
+    q.isGuest = false;
+    q.linkedBuyerAt = q.linkedBuyerAt || now;
+    q.linkedBy = q.linkedBy || actorId;
+    changed = true;
+  }
+  if (changed) saveQuotations(list);
+  const inquiryList = inquiries();
+  let inquiriesChanged = false;
+  for (const i of inquiryList) {
+    if ((i.email || "").toLowerCase() !== email || i.buyerId) continue;
+    i.buyerId = buyer.id;
+    inquiriesChanged = true;
+  }
+  if (inquiriesChanged) saveInquiries(inquiryList);
+  return changed;
 }
 
 function orderSupplierRef(row: SupplierOrder) {
@@ -634,6 +865,14 @@ function buildOrderFromQuotation(q: QuotationRow, actorId: string | null): Suppl
   if (existing) return existing;
   const supplier = q.supplierId ? findUser(q.supplierId) : null;
   const supplierRef = supplier ? buyerSupplierRefFromUser(supplier) : (q.supplierId ? { ...GENERAL_SUPPLIER_REF, id: q.supplierId } : GENERAL_SUPPLIER_REF);
+  const quoteItems = quotationItemsOf(q);
+  const pricing = q.pricing && !q.pricing.isDraft ? q.pricing : null;
+  const singleItem = quoteItems.length === 1 ? quoteItems[0] : null;
+  const singleLine = singleItem && pricing ? pricing.items.find((line) => line.itemId === singleItem.id) : null;
+  const quantity = Math.max(1, quoteItems.length ? quoteItems.reduce((sum, item) => sum + Math.max(1, item.quantity), 0) : q.quantity || 1);
+  const unitPrice = round2(Math.max(0, singleLine?.unitPrice ?? q.quotedPrice ?? (pricing ? pricing.total / quantity : 0)));
+  const total = round2(Math.max(0, pricing ? pricing.total : quantity * unitPrice));
+  const currency = pricing?.currency || "CAD";
   const createdAt = nowIso();
   const order: SupplierOrder = {
     id: uid("ord"),
@@ -642,23 +881,23 @@ function buildOrderFromQuotation(q: QuotationRow, actorId: string | null): Suppl
     buyerCompany: q.buyerCompany,
     buyerEmail: q.buyerEmail,
     buyerPhone: q.buyerPhone ?? null,
-    productId: q.productId || "",
-    productName: q.productName,
-    productImage: quotationProductMeta(q).productImage,
-    partNumber: q.partNumber ?? null,
-    quantity: Math.max(1, q.quantity || 1),
-    unitPrice: round2(Math.max(0, q.quotedPrice ?? 0)),
-    total: round2(Math.max(1, q.quantity || 1) * Math.max(0, q.quotedPrice ?? 0)),
-    currency: "CAD",
+    productId: singleItem?.productId || q.productId || "",
+    productName: singleItem?.name || q.productName,
+    productImage: singleItem?.image ?? quotationProductMeta(q).productImage,
+    partNumber: singleItem?.partNumber ?? q.partNumber ?? null,
+    quantity,
+    unitPrice,
+    total,
+    currency,
     status: "PENDING",
     paymentStatus: "UNPAID",
     placedAt: createdAt,
-    expectedDelivery: q.quotedDelivery || q.validUntil || isoDaysFrom(7),
+    expectedDelivery: pricing?.deliveryTime || q.quotedDelivery || q.validUntil || isoDaysFrom(7),
     deliveredAt: null,
     trackingNumber: null,
     carrier: null,
     shippingAddress: q.deliveryLocation || "To be confirmed",
-    notes: q.responseMessage ?? q.message ?? null,
+    notes: pricing?.notes ?? q.responseMessage ?? q.message ?? null,
     events: [{ id: uid("evt"), label: "Order created", at: createdAt, note: `Created from quotation ${q.reference}.` }],
     supplierId: supplierRef.id,
     buyerId: q.buyerId ?? null,
@@ -671,6 +910,7 @@ function buildOrderFromQuotation(q: QuotationRow, actorId: string | null): Suppl
   saveOrders(all);
   q.orderId = order.id;
   q.status = "ACCEPTED";
+  q.leadStatus = "CLOSED";
   const qAll = quotations();
   const idx = qAll.findIndex((x) => x.id === q.id);
   if (idx >= 0) qAll[idx] = q; else qAll.unshift(q);
@@ -798,7 +1038,7 @@ function buildBuyerOverview(user: UserRow): BuyerOverview {
   return {
     metrics: {
       openInquiries: buyerInquiries.filter((i) => i.status === "NEW").length,
-      respondedQuotes: buyerQuotes.filter((q) => q.status === "RESPONDED" && (q.adminDecision === "APPROVED" || q.quotedBy === "ADMIN")).length,
+      respondedQuotes: buyerQuotes.filter((q) => q.pricing && !q.pricing.isDraft && ["PRICING_PREPARED", "SENT_TO_CUSTOMER", "FOLLOW_UP_REQUIRED"].includes(q.leadStatus || "")).length,
       activeOrders: buyerOrders.filter((o) => !["DELIVERED", "CANCELLED"].includes(o.status)).length,
       totalOrders: buyerOrders.length,
       totalSpend: round2(buyerOrders.filter((o) => o.status !== "CANCELLED").reduce((s, o) => s + o.total, 0)),
@@ -816,12 +1056,18 @@ function buildAdminOverview(): AdminOverview {
   const cats = categories();
   const prods = productsRaw().map((p) => hydrateProduct(p, cats, allUsers));
   const quotes = quotations().sort((a, b) => compareDateDesc(a.createdAt, b.createdAt));
+  const isGuestQuote = (q: QuotationRow) => q.isGuest ?? !q.buyerId;
+  const pendingQuote = (q: QuotationRow) => ["NEW_REQUEST", "UNDER_REVIEW"].includes(quotationLeadStatusOf(q));
+  const guestQuotes = quotes.filter(isGuestQuote);
+  const registeredBuyerQuotes = quotes.filter((q) => !isGuestQuote(q));
+  const pendingGuestQuoteCount = guestQuotes.filter(pendingQuote).length;
+  const pendingRegisteredBuyerQuoteCount = registeredBuyerQuotes.filter(pendingQuote).length;
   const ords = orders().sort((a, b) => compareDateDesc(a.placedAt, b.placedAt));
   const inquiriesList = inquiries();
   const suppliers = allUsers.filter((u) => u.role === "SUPPLIER");
   const buyers = allUsers.filter((u) => u.role === "BUYER");
   const pending = prods.filter((p) => p.status === "PENDING").sort((a, b) => compareDateDesc(a.submittedAt, b.submittedAt));
-  const pendingBuyerQuotations = quotes.filter((q) => q.status === "NEW").map(buyerQuotationView).slice(0, 8);
+  const pendingBuyerQuotations = quotes.filter((q) => ["NEW_REQUEST", "UNDER_REVIEW"].includes(quotationLeadStatusOf(q))).map(buyerQuotationView).slice(0, 8);
   const recentOrders = ords.slice(0, 8).map(hydrateOrder);
   const adminNotes = notifications().filter((n) => allUsers.find((u) => u.id === n.userId)?.role === "ADMIN").slice(0, 12).map(({ userId: _u, ...n }) => n);
   const statusMix = [
@@ -871,9 +1117,13 @@ function buildAdminOverview(): AdminOverview {
       featured: prods.filter((p) => p.featured).length,
       orderCount: ords.length,
       orderValue: round2(ords.filter((o) => o.status !== "CANCELLED").reduce((s, o) => s + o.total, 0)),
-      pendingBuyerQuotes: quotes.filter((q) => q.status === "NEW").length,
-      respondedBuyerQuotes: quotes.filter((q) => q.status === "RESPONDED").length,
-      acceptedBuyerQuotes: quotes.filter((q) => q.status === "ACCEPTED").length,
+      pendingBuyerQuotes: pendingGuestQuoteCount + pendingRegisteredBuyerQuoteCount,
+      pendingGuestQuotes: pendingGuestQuoteCount,
+      pendingRegisteredBuyerQuotes: pendingRegisteredBuyerQuoteCount,
+      totalGuestQuotes: guestQuotes.length,
+      totalRegisteredBuyerQuotes: registeredBuyerQuotes.length,
+      respondedBuyerQuotes: quotes.filter((q) => q.pricing && !q.pricing.isDraft).length,
+      acceptedBuyerQuotes: quotes.filter((q) => q.status === "ACCEPTED" || Boolean(q.orderId)).length,
       totalQuotations: quotes.length,
       totalOrders: ords.length,
       activeOrders: ords.filter((o) => !["DELIVERED", "CANCELLED"].includes(o.status)).length,
@@ -996,6 +1246,7 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
       user.supplierProfile = { ...user.supplierProfile!, companyName: company || user.name, slug: uniqueSlug(company || user.name, new Set(users().filter((u) => u.supplierProfile?.slug).map((u) => u.supplierProfile!.slug))) };
     }
     const list = users(); list.push(user); saveUsers(list);
+    if (role === "BUYER") linkQuotationsToBuyer(user, null);
     setSession(user.id);
     logActivity("USER", `${user.name} registered as ${role.toLowerCase()}.`, user.id, null);
     addNotification(user.id, { type: "SYSTEM", title: "Welcome to Hammer Industrial", body: role === "SUPPLIER" ? "Your supplier workspace is ready." : "Your buyer workspace is ready.", href: role === "SUPPLIER" ? "/dashboard" : "/account" });
@@ -1225,6 +1476,142 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
     return { supplier: { ...u.supplierProfile!, user: { products: visible } } };
   }
 
+  // Quotation requests (guest or signed-in buyer)
+  if (is("quotations") && method === "POST") {
+    const actor = optionalUser();
+    const name = text(data.name);
+    const email = text(data.email).toLowerCase();
+    const phone = text(data.phone);
+    const company = optional(data.company);
+    const country = text(data.country);
+    const message = text(data.message);
+    const submissionId = text(data.submissionId);
+    const errors: Record<string, string[]> = {};
+    if (!name) errors.name = ["Full name is required."];
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = ["Enter a valid email address."];
+    const phoneDigits = phone.replace(/[^\d]/g, "");
+    if (!phone || phoneDigits.length < 7 || phoneDigits.length > 15) errors.phone = ["Enter a valid WhatsApp / contact number with country code."];
+    if (!country || country.length < 2) errors.country = ["Enter your country or location."];
+    const items = buildQuotationItems(data.items);
+    if (!items.length && !message) errors.items = ["Add at least one product or describe what you need."];
+    if (Object.keys(errors).length) throw new ApiError("Please correct the highlighted fields.", 422, errors);
+
+    const finalItems: QuotationItem[] = items.length ? items : [{
+      id: uid("qitem"),
+      productId: optional(data.productId),
+      name: text(data.productName, text(data.partNumber) ? `Sourcing request: ${text(data.partNumber)}` : "General sourcing request") || "General sourcing request",
+      slug: null,
+      partNumber: optional(data.partNumber),
+      manufacturer: null,
+      model: null,
+      quantity: 1,
+      specifications: [],
+      image: null,
+      note: message || null,
+    }];
+
+    const existingQuotes = quotations();
+    if (submissionId) {
+      const dup = existingQuotes.find((q) => q.submissionId === submissionId);
+      if (dup) {
+        return {
+          status: "ok",
+          reference: dup.reference,
+          duplicate: true,
+          quotation: { id: dup.id, reference: dup.reference, createdAt: dup.createdAt, itemCount: quotationItemsOf(dup).length, totalQuantity: quotationItemSubtotal(dup) },
+        };
+      }
+    }
+    const signature = finalItems.map((item) => `${item.productId || item.partNumber || item.name}:${item.quantity}`).sort().join("|");
+    const recentDuplicate = existingQuotes.find((q) => {
+      if ((q.buyerEmail || "").toLowerCase() !== email) return false;
+      const age = Date.now() - new Date(q.createdAt).getTime();
+      if (age < 0 || age > 20000) return false;
+      const other = quotationItemsOf(q).map((item) => `${item.productId || item.partNumber || item.name}:${item.quantity}`).sort().join("|");
+      return other === signature;
+    });
+    if (recentDuplicate) {
+      return {
+        status: "ok",
+        reference: recentDuplicate.reference,
+        duplicate: true,
+        quotation: { id: recentDuplicate.id, reference: recentDuplicate.reference, createdAt: recentDuplicate.createdAt, itemCount: quotationItemsOf(recentDuplicate).length, totalQuantity: quotationItemSubtotal(recentDuplicate) },
+      };
+    }
+
+    const buyer = actor?.role === "BUYER" ? actor : null;
+    const now = nowIso();
+    const totalQuantity = finalItems.reduce((sum, item) => sum + Math.max(1, item.quantity), 0);
+    const q: QuotationRow = {
+      id: uid("qt"),
+      reference: `Q-${new Date().getFullYear()}-${String(quotations().length + 101).padStart(4, "0")}`,
+      productId: finalItems.length === 1 ? finalItems[0].productId ?? null : null,
+      productName: finalItems.length === 1 ? finalItems[0].name : `${finalItems[0].name} + ${finalItems.length - 1} more`,
+      partNumber: finalItems[0]?.partNumber ?? null,
+      buyerName: name,
+      buyerCompany: company || "",
+      buyerEmail: email,
+      buyerPhone: phone,
+      quantity: totalQuantity,
+      message: message || "Quotation request",
+      deliveryLocation: country,
+      country,
+      requiredBy: optional(data.timeline),
+      status: "NEW",
+      leadStatus: "NEW_REQUEST",
+      isGuest: !buyer,
+      createdAt: now,
+      respondedAt: null,
+      quotedPrice: null,
+      quotedLeadTime: null,
+      quotedAvailability: null,
+      validUntil: null,
+      responseMessage: null,
+      notes: message || null,
+      internalNotes: null,
+      supplierId: "",
+      buyerId: buyer?.id ?? null,
+      inquiryId: null,
+      quotedDelivery: null,
+      quotedBy: null,
+      adminDecision: null,
+      adminDecisionAt: null,
+      rejectionReason: null,
+      orderId: null,
+      productSlug: finalItems[0]?.slug ?? null,
+      items: finalItems,
+      pricing: null,
+      followUpAt: null,
+      expiresAt: null,
+      whatsAppOpenedAt: null,
+      whatsAppSentAt: null,
+      emailPreparedAt: null,
+      emailSentAt: null,
+      sentAt: null,
+      sentVia: null,
+      submissionId: submissionId || null,
+      linkedBuyerAt: null,
+      linkedBy: null,
+    };
+    existingQuotes.unshift(q);
+    saveQuotations(existingQuotes);
+    notifyAdmins({
+      type: "QUOTATION",
+      title: buyer ? "New buyer quotation request" : "New guest quotation request",
+      body: `${name}${company ? ` (${company})` : ""} requested ${finalItems.length} item${finalItems.length === 1 ? "" : "s"} — ${q.reference}.`,
+      href: buyer ? "/admin/registered-buyers-quotations" : "/admin/lead-quotation",
+    });
+    if (buyer) {
+      addNotification(buyer.id, { type: "QUOTATION", title: "Quotation request received", body: `${q.reference} for ${q.productName} is now with our team.`, href: "/account/quotations" });
+    }
+    logActivity("QUOTATION", `Quotation request ${q.reference} submitted by ${name}${buyer ? "" : " (guest)"}.`, buyer?.id ?? null, finalItems[0]?.productId ?? null);
+    return {
+      status: "ok",
+      reference: q.reference,
+      quotation: { id: q.id, reference: q.reference, createdAt: q.createdAt, itemCount: finalItems.length, totalQuantity },
+    };
+  }
+
   // Inquiries / quote requests
   if (is("inquiries") && method === "POST") {
     const actor = optionalUser();
@@ -1312,7 +1699,7 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
         addNotification(supplierId, { type: "QUOTATION", title: "New quotation request", body: `${q.buyerCompany} requested a quote for ${q.productName}.`, href: "/dashboard/quotations" });
         upsertConversationForQuotation(q, supplierId, q.message, null);
       }
-      notifyAdmins({ type: "QUOTATION", title: "New buyer quotation", body: `${q.buyerCompany} requested ${q.productName}.`, href: "/admin/buyer-quotations" });
+      notifyAdmins({ type: "QUOTATION", title: "New buyer quotation", body: `${q.buyerCompany} requested ${q.productName}.`, href: actor?.role === "BUYER" ? "/admin/registered-buyers-quotations" : "/admin/lead-quotation" });
       logActivity("QUOTATION", `Quotation ${q.reference} created for ${q.productName}.`, actor?.id ?? null, product?.id ?? null);
     } else {
       notifyAdmins({ type: "MESSAGE", title: isCareers ? "Career application received" : "Contact message received", body: `${name} sent a ${isCareers ? "career application" : "contact message"}.`, href: "/admin" });
@@ -1364,22 +1751,39 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
     if (idx < 0) throw new ApiError("Quotation not found.", 404);
     const q = list[idx];
     const status = text(data.status).toUpperCase();
-    if (q.status !== "RESPONDED" || !["ACCEPTED", "DECLINED"].includes(status)) throw new ApiError("Only responded quotations can be accepted or declined.", 400);
-    if (!q.buyerId) q.buyerId = u.id;
-    q.status = status as QuotationStatus;
-    q.respondedAt = q.respondedAt || nowIso();
-    if (status === "ACCEPTED") {
-      buildOrderFromQuotation(q, u.id);
-      saveQuotations(quotations().map((x) => x.id === q.id ? q : x));
-      syncInquiryStatusForQuotation(q, "REPLIED");
-      return { quotation: buyerQuotationView(q), message: q.adminDecision === "APPROVED" ? "Order placed. Your order has been created." : "Quotation accepted. Your order has been created." };
+    if (!["ACCEPTED", "DECLINED"].includes(status)) throw new ApiError("Choose accepted or declined.", 422, { status: ["Select a valid response."] });
+    if (q.status === "ACCEPTED") {
+      const existingOrder = (q.orderId ? orders().find((o) => o.id === q.orderId) : null) ?? orders().find((o) => o.quotationId === q.id) ?? null;
+      return {
+        quotation: buyerQuotationView(q),
+        order: existingOrder ? buyerOrder(existingOrder) : null,
+        message: existingOrder ? `Order ${existingOrder.orderNumber} has already been created from this quotation.` : "This quotation has already been accepted.",
+      };
     }
+    if (q.status === "EXPIRED") throw new ApiError("This quotation has expired.", 400);
+    if (q.status !== "RESPONDED" || !q.pricing || q.pricing.isDraft) {
+      throw new ApiError("Only quotations with pricing prepared by our team can be accepted or declined.", 400);
+    }
+    const now = nowIso();
+    if (!q.buyerId) q.buyerId = u.id;
+    if (q.isGuest !== false) q.isGuest = false;
+    q.status = status as QuotationStatus;
+    q.respondedAt = q.respondedAt || now;
+    if (status === "ACCEPTED") {
+      const order = buildOrderFromQuotation(q, u.id);
+      q.leadStatus = "CLOSED";
+      saveQuotations(quotations().map((row) => (row.id === q.id ? q : row)));
+      syncInquiryStatusForQuotation(q, "REPLIED");
+      return { quotation: buyerQuotationView(q), order: buyerOrder(order), message: `Order ${order.orderNumber} has been created from this quotation.` };
+    }
+    q.leadStatus = "CLOSED";
+    list[idx] = q;
     saveQuotations(list);
-    syncInquiryStatusForQuotation(q, q.adminDecision === "APPROVED" ? "REPLIED" : "CLOSED");
-    if (q.supplierId) addNotification(q.supplierId, { type: "QUOTATION", title: "Quotation declined", body: `${q.buyerCompany} declined quotation ${q.reference}.`, href: "/dashboard/quotations" });
-    notifyAdmins({ type: "QUOTATION", title: "Quotation declined", body: `${q.reference} was declined by the buyer.`, href: "/admin/buyer-quotations" });
+    syncInquiryStatusForQuotation(q, "CLOSED");
+    if (q.supplierId) addNotification(q.supplierId, { type: "QUOTATION", title: "Quotation declined", body: `${q.buyerCompany || q.buyerName} declined quotation ${q.reference}.`, href: "/dashboard/quotations" });
+    notifyAdmins({ type: "QUOTATION", title: "Quotation declined", body: `${q.reference} was declined by the buyer.`, href: q.isGuest ? "/admin/lead-quotation" : "/admin/registered-buyers-quotations" });
     logActivity("QUOTATION", `Quotation ${q.reference} was declined by ${u.name}.`, u.id, q.productId || null);
-    return { quotation: buyerQuotationView(q), message: "Quotation declined." };
+    return { quotation: buyerQuotationView(q), message: "Quotation declined. Our team has been notified." };
   }
   if (is("buyer", "orders") && method === "GET") {
     const u = requireBuyer();
@@ -1659,7 +2063,7 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
     const supplier = ensureSupplierProfile(u);
     const buyer = q.buyerId ? findUser(q.buyerId) : findUserByEmail(q.buyerEmail);
     if (buyer) addNotification(buyer.id, { type: "QUOTATION", title: "Quotation ready", body: `${q.reference} from ${supplier.companyName} is ready for your review.`, href: "/account/quotations" });
-    notifyAdmins({ type: "QUOTATION", title: "Supplier responded to RFQ", body: `${supplier.companyName} responded to ${q.reference}.`, href: "/admin/buyer-quotations" });
+    notifyAdmins({ type: "QUOTATION", title: "Supplier responded to RFQ", body: `${supplier.companyName} responded to ${q.reference}.`, href: (q.isGuest ?? !q.buyerId) ? "/admin/lead-quotation" : "/admin/registered-buyers-quotations" });
     const reply = q.responseMessage || `Quotation sent: $${q.quotedPrice.toFixed(2)} per unit, ${q.quotedLeadTime}.`;
     upsertConversationForQuotation(q, u.id, null, reply);
     logActivity("QUOTATION", `${u.name} responded to quotation ${q.reference}.`, u.id, q.productId || null);
@@ -1818,9 +2222,14 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
   // Administration
   if (is("admin", "nav") && method === "GET") {
     requireAdmin();
+    const pendingQuotes = quotations().filter((q) => ["NEW_REQUEST", "UNDER_REVIEW"].includes(quotationLeadStatusOf(q)));
+    const isGuestQuote = (q: QuotationRow) => q.isGuest ?? !q.buyerId;
+    const pendingGuestQuotes = pendingQuotes.filter(isGuestQuote).length;
     return {
       pendingProducts: productsRaw().filter((p) => p.status === "PENDING").length,
-      pendingBuyerQuotes: quotations().filter((q) => q.status === "NEW").length,
+      pendingBuyerQuotes: pendingQuotes.length,
+      pendingGuestQuotes,
+      pendingRegisteredBuyerQuotes: pendingQuotes.length - pendingGuestQuotes,
     } satisfies AdminNavCounts;
   }
   if (is("admin", "overview") && method === "GET") {
@@ -1859,87 +2268,289 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
     const result = decideProduct(id(2), admin, data);
     return { status: "ok", decision: result.decision, product: hydrateProduct(result.product) };
   }
-  if (is("admin", "buyer-quotations") && method === "GET") {
+  if (is("admin", "lead-users", ":id") && method === "GET") {
+    requireAdmin();
+    const rawKey = parts[2] || "";
+    let decodedKey = rawKey;
+    try {
+      decodedKey = decodeURIComponent(rawKey);
+    } catch {
+      decodedKey = rawKey;
+    }
+    const rows = quotations().filter((row) => (row.isGuest ?? !row.buyerId) && leadCustomerKey(row) === decodedKey);
+    if (!rows.length) throw new ApiError("Lead user not found.", 404);
+    const leadKey = leadCustomerKey(rows[0]);
+    const leadUser = buildAdminLeadUser(leadKey, rows);
+    const quotationsList = [...rows].sort((a, b) => compareDateDesc(a.createdAt, b.createdAt)).map(adminQuotationView);
+    return { leadUser, quotations: quotationsList };
+  }
+  if (is("admin", "lead-users") && method === "GET") {
+    requireAdmin();
+    const q = text(searchParams.get("q")).toLowerCase();
+    const sort = text(searchParams.get("sort"), "recent").toLowerCase();
+    const page = Math.max(1, intValue(searchParams.get("page"), 1));
+    const limit = Math.min(50, Math.max(5, intValue(searchParams.get("limit"), 10)));
+    const guestQuotes = quotations()
+      .filter((row) => row.isGuest ?? !row.buyerId)
+      .sort((a, b) => compareDateDesc(a.createdAt, b.createdAt));
+    const groups = new Map<string, QuotationRow[]>();
+    for (const row of guestQuotes) {
+      const email = normalizeLeadEmail(row.buyerEmail);
+      if (!email) continue;
+      const key = leadCustomerKey(row);
+      const existing = groups.get(key);
+      if (existing) existing.push(row);
+      else groups.set(key, [row]);
+    }
+    const all: AdminLeadUser[] = Array.from(groups.entries()).map(([key, rows]) => buildAdminLeadUser(key, rows));
+    const now = Date.now();
+    const metrics = {
+      total: all.length,
+      openRequests: all.reduce((sum, user) => sum + user.openRequests, 0),
+      newLast30Days: all.filter((user) => {
+        const created = new Date(user.firstRequestAt).getTime();
+        return Number.isFinite(created) && now - created <= 30 * 24 * 60 * 60 * 1000;
+      }).length,
+      companies: new Set(all.map((user) => user.company).filter(Boolean).map((value) => String(value).toLowerCase())).size,
+    };
+    let list = all;
+    if (q) {
+      list = list.filter((user) => [user.name, user.email, user.phone, user.company, user.country, user.latestReference, user.latestRequestProduct]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q));
+    }
+    if (sort === "oldest") list = [...list].sort((a, b) => compareDateDesc(b.latestRequestAt, a.latestRequestAt));
+    else if (sort === "name") list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    else if (sort === "requests") list = [...list].sort((a, b) => b.requestCount - a.requestCount || compareDateDesc(a.latestRequestAt, b.latestRequestAt));
+    else list = [...list].sort((a, b) => compareDateDesc(a.latestRequestAt, b.latestRequestAt));
+    const paged = paginate(list, page, limit);
+    return {
+      leadUsers: paged.items,
+      metrics,
+      total: paged.total,
+      page: paged.page,
+      totalPages: paged.totalPages,
+      limit,
+    };
+  }
+  if (is("admin", "quotation-leads") && method === "GET") {
     requireAdmin();
     const statusFilter = text(searchParams.get("status"), "ALL").toUpperCase();
-    const all = quotations().sort((a, b) => compareDateDesc(a.createdAt, b.createdAt));
-    const counts: Record<string, number> = { ALL: all.length, NEW: 0, RESPONDED: 0, ACCEPTED: 0, DECLINED: 0, EXPIRED: 0 };
-    all.forEach((q) => { counts[q.status] = (counts[q.status] ?? 0) + 1; });
-    const list = statusFilter && statusFilter !== "ALL" ? all.filter((q) => q.status === statusFilter) : all;
-    return { quotations: list.map(adminQuotationView), counts };
+    const source = text(searchParams.get("source"), "ALL").toUpperCase();
+    const q = text(searchParams.get("q")).toLowerCase();
+    const sort = text(searchParams.get("sort"), "newest").toLowerCase();
+    const page = Math.max(1, intValue(searchParams.get("page"), 1));
+    const limit = Math.min(50, Math.max(5, intValue(searchParams.get("limit"), 10)));
+    let all = quotations()
+      .sort((a, b) => compareDateDesc(a.createdAt, b.createdAt))
+      .map(adminQuotationView);
+    if (source === "GUEST") all = all.filter((lead) => Boolean(lead.isGuest));
+    else if (source === "REGISTERED") all = all.filter((lead) => !lead.isGuest);
+    const counts: Record<string, number> = { ALL: all.length };
+    QUOTATION_LEAD_STATUS_VALUES.forEach((status) => { counts[status] = 0; });
+    all.forEach((lead) => {
+      const key = lead.leadStatus || "NEW_REQUEST";
+      counts[key] = (counts[key] ?? 0) + 1;
+    });
+    let list = all;
+    if (statusFilter && statusFilter !== "ALL") {
+      list = list.filter((lead) => (lead.leadStatus || "NEW_REQUEST") === statusFilter);
+    }
+    if (q) {
+      list = list.filter((lead) => {
+        const itemText = (lead.items || []).map((item) => [item.name, item.partNumber, item.manufacturer, item.model].filter(Boolean).join(" ")).join(" ");
+        const hay = [
+          lead.reference, lead.buyerName, lead.buyerCompany, lead.buyerEmail, lead.buyerPhone,
+          lead.country, lead.deliveryLocation, lead.message, itemText,
+        ].filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    const statusOrder = (value?: string) => {
+      const index = QUOTATION_LEAD_STATUS_VALUES.indexOf((value || "NEW_REQUEST") as QuotationLeadStatus);
+      return index < 0 ? 99 : index;
+    };
+    if (sort === "oldest") list = [...list].sort((a, b) => compareDateDesc(b.createdAt, a.createdAt));
+    else if (sort === "customer") list = [...list].sort((a, b) => (a.buyerName || "").localeCompare(b.buyerName || ""));
+    else if (sort === "status") list = [...list].sort((a, b) => statusOrder(a.leadStatus) - statusOrder(b.leadStatus) || compareDateDesc(a.createdAt, b.createdAt));
+    else if (sort === "quantity") list = [...list].sort((a, b) => (b.quantity || 0) - (a.quantity || 0));
+    else if (sort === "followup") list = [...list].sort((a, b) => {
+      const aTime = a.followUpAt ? new Date(a.followUpAt).getTime() : Number.MAX_SAFE_INTEGER;
+      const bTime = b.followUpAt ? new Date(b.followUpAt).getTime() : Number.MAX_SAFE_INTEGER;
+      return aTime - bTime;
+    });
+    else list = [...list].sort((a, b) => compareDateDesc(a.createdAt, b.createdAt));
+    const paged = paginate(list, page, limit);
+    return { leads: paged.items, counts, total: paged.total, page: paged.page, totalPages: paged.totalPages, limit };
   }
-  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "buyer-quotations" && (parts[3] === "respond" || parts[3] === "approve") && method === "POST") {
+  if (parts.length === 3 && parts[0] === "admin" && parts[1] === "quotation-leads" && method === "GET") {
+    requireAdmin();
+    const row = quotations().find((q) => q.id === id(2));
+    if (!row) throw new ApiError("Quotation lead not found.", 404);
+    return { lead: adminQuotationView(row) };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && parts[3] === "pricing" && method === "POST") {
     const admin = requireAdmin();
     const list = quotations();
     const idx = list.findIndex((q) => q.id === id(2));
-    if (idx < 0) throw new ApiError("Quotation not found.", 404);
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
     const q = list[idx];
-    if (q.status !== "NEW" && q.status !== "RESPONDED") throw new ApiError("This quotation can no longer be updated.", 400);
-    const errors: Record<string, string[]> = {};
-    const price = numberValue(data.quotedPrice, 0);
-    if (!text(data.quotedPrice) || price <= 0) errors.quotedPrice = ["Enter a valid unit price."];
-    const leadTime = text(data.quotedLeadTime);
-    if (!leadTime) errors.quotedLeadTime = ["Lead time is required."];
-    if (Object.keys(errors).length) throw new ApiError("Please correct the highlighted fields.", 422, errors);
-    let supplierId = q.supplierId || "";
-    const requestedSupplierId = text(data.supplierId);
-    if (requestedSupplierId) {
-      const supplier = findUser(requestedSupplierId);
-      if (!supplier || supplier.role !== "SUPPLIER") throw new ApiError("Select a valid supplier.", 422, { supplierId: ["Select a valid supplier."] });
-      supplierId = requestedSupplierId;
+    const { pricing, lines, isDraft, items, now } = buildPricingUpdate(q, data);
+    if (isDraft) {
+      q.pricing = pricing;
+      q.items = items;
+      q.leadStatus = q.leadStatus === "NEW_REQUEST" ? "UNDER_REVIEW" : q.leadStatus || "UNDER_REVIEW";
+      if (q.status !== "RESPONDED") q.status = "NEW";
+    } else {
+      applyReadyPricing(q, pricing, lines, items, now);
     }
-    if (!supplierId) throw new ApiError("Assign a supplier before sending a response.", 422, { supplierId: ["Select a supplier."] });
-    const previousSupplierId = q.supplierId || "";
-    if (previousSupplierId && previousSupplierId !== supplierId) {
-      saveConversations(conversations().filter((c: any) => !(c.quotationId === q.id && c.supplierId === previousSupplierId)));
+    list[idx] = q;
+    saveQuotations(list);
+    logActivity("QUOTATION", `${admin.name} ${isDraft ? "saved draft pricing" : "prepared pricing"} for ${q.reference}.`, admin.id, q.productId || null);
+    return { quotation: adminQuotationView(q), message: isDraft ? "Pricing saved as draft." : "Pricing prepared and saved." };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && parts[3] === "send-pricing" && method === "POST") {
+    const admin = requireAdmin();
+    const list = quotations();
+    const idx = list.findIndex((q) => q.id === id(2));
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
+    const q = list[idx];
+    if (q.orderId || q.status === "ACCEPTED") throw new ApiError("An order has already been created from this quotation.", 400);
+    if (q.status === "DECLINED" || q.status === "EXPIRED") throw new ApiError("This quotation is closed and can no longer be sent.", 400);
+    const buyer = q.buyerId ? findUser(q.buyerId) : findUserByEmail(q.buyerEmail);
+    if (!buyer || buyer.role !== "BUYER") {
+      throw new ApiError("Link a registered buyer account before sending pricing to the buyer dashboard.", 400, { buyerId: ["No registered buyer account is linked to this quotation."] });
     }
-    q.supplierId = supplierId;
-    q.quotedPrice = round2(price);
-    q.quotedLeadTime = leadTime;
-    q.quotedAvailability = text(data.quotedAvailability, "Available on request") || "Available on request";
-    q.quotedDelivery = optional(data.quotedDelivery);
-    q.validUntil = optional(data.validUntil);
-    q.responseMessage = optional(data.responseMessage);
-    q.status = "RESPONDED";
-    q.respondedAt = nowIso();
-    q.quotedBy = "ADMIN";
-    q.adminDecision = "APPROVED";
-    q.adminDecisionAt = q.respondedAt;
-    q.rejectionReason = null;
+    const hasPricingPayload = data.pricing !== undefined || Array.isArray(data.items) || Array.isArray(data.prices);
+    let pricing = q.pricing && !q.pricing.isDraft ? q.pricing : null;
+    let lines = pricing?.items ?? [];
+    let items = quotationItemsOf(q);
+    let now = nowIso();
+    if (hasPricingPayload) {
+      const update = buildPricingUpdate(q, data, true);
+      pricing = update.pricing;
+      lines = update.lines;
+      items = update.items;
+      now = update.now;
+    }
+    if (!pricing || !lines.length) throw new ApiError("Prepare and save pricing before sending it to the buyer dashboard.", 422, { prices: ["Pricing is required."] });
+    applyReadyPricing(q, pricing, lines, items, now);
+    if (q.isGuest !== false || q.buyerId !== buyer.id) {
+      q.buyerId = buyer.id;
+      q.isGuest = false;
+      q.linkedBuyerAt = q.linkedBuyerAt || now;
+      q.linkedBy = q.linkedBy || admin.id;
+    }
+    q.leadStatus = "SENT_TO_CUSTOMER";
+    q.sentAt = now;
+    q.sentVia = "DASHBOARD";
     list[idx] = q;
     saveQuotations(list);
     syncInquiryStatusForQuotation(q, "REPLIED");
-    const supplier = findUser(supplierId);
-    const supplierProfile = supplier ? ensureSupplierProfile(supplier) : null;
-    upsertConversationForQuotation(q, supplierId, q.message || null, null);
-    if (supplier) addNotification(supplier.id, { type: "QUOTATION", title: "Buyer quotation assigned", body: `${q.reference} was priced and assigned to ${supplierProfile?.companyName || supplier.name}.`, href: "/dashboard/quotations" });
-    const buyer = q.buyerId ? findUser(q.buyerId) : findUserByEmail(q.buyerEmail);
-    if (buyer) addNotification(buyer.id, { type: "QUOTATION", title: "Quotation approved", body: `${q.reference} has been approved with pricing for ${q.productName}. Review it and place your order.`, href: "/account/quotations" });
-    logActivity("QUOTATION", `Quotation ${q.reference} was approved by administration.`, admin.id, q.productId || null);
-    return { quotation: adminQuotationView(q), message: "Quotation approved and sent to the buyer." };
+    addNotification(buyer.id, {
+      type: "QUOTATION",
+      title: "Your quotation pricing is ready",
+      body: `Pricing for ${q.reference} (${pricing.total.toFixed(2)} ${pricing.currency}) is now available in your dashboard. Review it and place your order when ready.`,
+      href: "/account/quotations",
+    });
+    logActivity("QUOTATION", `${admin.name} sent pricing for ${q.reference} to ${buyer.name}'s buyer dashboard.`, admin.id, q.productId || null);
+    return { quotation: adminQuotationView(q), message: "Pricing sent to the buyer dashboard. The buyer can now review it and place the order." };
   }
-  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "buyer-quotations" && (parts[3] === "reject" || parts[3] === "decline") && method === "POST") {
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && parts[3] === "status" && method === "PATCH") {
     const admin = requireAdmin();
     const list = quotations();
     const idx = list.findIndex((q) => q.id === id(2));
-    if (idx < 0) throw new ApiError("Quotation not found.", 404);
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
     const q = list[idx];
-    if (q.status !== "NEW" && q.status !== "RESPONDED") throw new ApiError("This quotation can no longer be updated.", 400);
-    const reason = text(data.reason || data.rejectionReason);
-    if (reason.length < 5) throw new ApiError("Please provide a rejection reason of at least 5 characters.", 422, { reason: ["Enter at least 5 characters."] });
-    q.status = "DECLINED";
-    q.quotedBy = "ADMIN";
-    q.adminDecision = "REJECTED";
-    q.adminDecisionAt = nowIso();
-    q.rejectionReason = reason;
+    if (data.leadStatus !== undefined) {
+      const next = text(data.leadStatus).toUpperCase() as QuotationLeadStatus;
+      if (!QUOTATION_LEAD_STATUS_VALUES.includes(next)) throw new ApiError("Select a valid quotation status.", 422, { leadStatus: ["Select a valid status."] });
+      q.leadStatus = next;
+    }
+    if (data.internalNotes !== undefined) q.internalNotes = optional(data.internalNotes);
+    if (data.followUpAt !== undefined) q.followUpAt = optional(data.followUpAt);
+    if (data.expiresAt !== undefined) {
+      q.expiresAt = optional(data.expiresAt);
+      if (q.expiresAt) q.validUntil = q.expiresAt;
+    }
+    if (data.paymentTerms !== undefined && q.pricing) q.pricing.paymentTerms = optional(data.paymentTerms);
     list[idx] = q;
     saveQuotations(list);
-    syncInquiryStatusForQuotation(q, "CLOSED");
-    if (q.supplierId) addNotification(q.supplierId, { type: "QUOTATION", title: "Quotation rejected", body: `${q.reference} was rejected by administration for ${q.productName}.`, href: "/dashboard/quotations" });
-    const buyer = q.buyerId ? findUser(q.buyerId) : findUserByEmail(q.buyerEmail);
-    if (buyer) addNotification(buyer.id, { type: "QUOTATION", title: "Quotation request declined", body: `${q.reference} could not be approved. Reason: ${reason}`, href: "/account/quotations" });
-    logActivity("QUOTATION", `Quotation ${q.reference} was rejected by administration: ${reason}`, admin.id, q.productId || null);
-    return { quotation: adminQuotationView(q), message: "Quotation rejected and the buyer has been notified." };
+    logActivity("QUOTATION", `${admin.name} updated quotation lead ${q.reference}.`, admin.id, q.productId || null);
+    return { quotation: adminQuotationView(q), message: "Quotation lead updated." };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && (parts[3] === "whatsapp-opened" || parts[3] === "email-prepared") && method === "POST") {
+    const admin = requireAdmin();
+    const list = quotations();
+    const idx = list.findIndex((q) => q.id === id(2));
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
+    const q = list[idx];
+    const now = nowIso();
+    if (parts[3] === "whatsapp-opened") q.whatsAppOpenedAt = now;
+    else q.emailPreparedAt = now;
+    list[idx] = q;
+    saveQuotations(list);
+    logActivity("QUOTATION", `${admin.name} opened ${parts[3] === "whatsapp-opened" ? "WhatsApp" : "email"} for ${q.reference}.`, admin.id, q.productId || null);
+    return {
+      quotation: adminQuotationView(q),
+      message: parts[3] === "whatsapp-opened"
+        ? "WhatsApp opened. The quotation is not marked as sent until you confirm it was sent."
+        : "Email draft prepared. The quotation is not marked as sent until the email is actually sent and confirmed.",
+    };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && parts[3] === "mark-sent" && method === "POST") {
+    const admin = requireAdmin();
+    const list = quotations();
+    const idx = list.findIndex((q) => q.id === id(2));
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
+    const q = list[idx];
+    if (!q.pricing || q.pricing.isDraft) throw new ApiError("Prepare and save pricing before marking this quotation as sent.", 400);
+    const viaRaw = text(data.via ?? data.channel, "WHATSAPP").toUpperCase();
+    const via: "WHATSAPP" | "EMAIL" | "OTHER" = viaRaw === "EMAIL" ? "EMAIL" : viaRaw === "WHATSAPP" ? "WHATSAPP" : "OTHER";
+    const now = nowIso();
+    q.sentAt = now;
+    q.sentVia = via;
+    if (via === "EMAIL") q.emailSentAt = now;
+    if (via === "WHATSAPP") q.whatsAppSentAt = now;
+    q.leadStatus = "SENT_TO_CUSTOMER";
+    q.status = "RESPONDED";
+    q.respondedAt = q.respondedAt || now;
+    list[idx] = q;
+    saveQuotations(list);
+    if (q.buyerId) addNotification(q.buyerId, { type: "QUOTATION", title: "Your quotation is ready", body: `Pricing for ${q.reference} is available in your dashboard. Review it and place your order when ready.`, href: "/account/quotations" });
+    logActivity("QUOTATION", `${admin.name} confirmed quotation ${q.reference} was sent via ${via.toLowerCase()}.`, admin.id, q.productId || null);
+    return { quotation: adminQuotationView(q), message: `Quotation marked as sent via ${via.toLowerCase()}.` };
+  }
+  if (parts.length === 4 && parts[0] === "admin" && parts[1] === "quotation-leads" && parts[3] === "link-buyer" && method === "POST") {
+    const admin = requireAdmin();
+    const list = quotations();
+    const idx = list.findIndex((q) => q.id === id(2));
+    if (idx < 0) throw new ApiError("Quotation lead not found.", 404);
+    const q = list[idx];
+    const buyerId = text(data.buyerId);
+    const email = text(data.email).toLowerCase();
+    const buyer = buyerId ? findUser(buyerId) : email ? findUserByEmail(email) : null;
+    if (!buyer || buyer.role !== "BUYER") {
+      throw new ApiError("No registered buyer account matches. The customer can register with the same email and the lead will link automatically.", 404, { buyerId: ["Select an existing buyer account."] });
+    }
+    const now = nowIso();
+    q.buyerId = buyer.id;
+    q.isGuest = false;
+    q.linkedBuyerAt = now;
+    q.linkedBy = admin.id;
+    if (!q.buyerEmail) q.buyerEmail = buyer.email;
+    list[idx] = q;
+    saveQuotations(list);
+    linkQuotationsToBuyer(buyer, admin.id);
+    addNotification(buyer.id, { type: "QUOTATION", title: "Quotation request linked", body: `${q.reference} has been linked to your account.`, href: "/account/quotations" });
+    logActivity("QUOTATION", `${admin.name} linked quotation ${q.reference} to buyer ${buyer.email}.`, admin.id, q.productId || null);
+    return { quotation: adminQuotationView(q), message: `Linked to ${buyer.name} (${buyer.email}).` };
+  }
+  if (parts.length >= 2 && parts[0] === "admin" && parts[1] === "buyer-quotations") {
+    requireAdmin();
+    throw new ApiError("The legacy buyer quotation approval workflow has been retired. Use Quotation Leads instead.", 410);
   }
   if (is("admin", "categories") && method === "GET") {
     requireAdmin();

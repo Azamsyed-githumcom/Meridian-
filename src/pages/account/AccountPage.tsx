@@ -22,7 +22,6 @@ import {
   inquiryStatusLabel,
   orderStatusLabel,
   parseJson,
-  quotationStatusLabel,
   timeAgo,
 } from "@/utils/utils.js";
 import type { BuyerOverview, Product } from "@/utils/types.js";
@@ -68,7 +67,7 @@ export function AccountPage() {
   if (!user) return null;
 
   const finished = Math.min(100, Math.round((profileCompletion(user) / 100) * 100));
-  const readyQuotes = data?.recentQuotations.filter((quote) => quote.status === "RESPONDED" && (quote.adminDecision === "APPROVED" || quote.quotedBy === "ADMIN")) ?? [];
+  const readyQuotes = data?.recentQuotations.filter((quote) => quote.status === "RESPONDED" && quote.pricing && !quote.pricing.isDraft && quote.leadStatus !== "CLOSED") ?? [];
   const firstName = user.name.split(" ")[0] || user.name;
 
   return (
@@ -142,9 +141,9 @@ export function AccountPage() {
             <Link to="/account/quotations" className="bd-kpi bd-kpi--accent">
               <span className="bd-kpi__icon"><SendIcon /></span>
               <div className="bd-kpi__body">
-                <span className="bd-kpi__label">Accepted quotes</span>
+                <span className="bd-kpi__label">Quotations ready</span>
                 <strong>{data.metrics.respondedQuotes}</strong>
-                <small>Place an order or decline</small>
+                <small>Review pricing or place an order</small>
               </div>
               <ArrowUpRight className="bd-kpi__arrow" />
             </Link>
@@ -225,8 +224,8 @@ export function AccountPage() {
               <section className="bd-card bd-card--accent">
                 <div className="bd-card__head">
                   <div>
-                    <h2>Accepted quotes to review</h2>
-                    <p>Approved pricing and lead times awaiting your decision.</p>
+                    <h2>Quotations ready to review</h2>
+                    <p>Pricing from our team is ready for your decision.</p>
                   </div>
                   <Link to="/account/quotations" className="bd-link">
                     Quote responses <ArrowUpRight className="icon-14" />
@@ -239,14 +238,14 @@ export function AccountPage() {
                         <Link to="/account/quotations">
                           <span className="bd-quote-mini__top">
                             <strong>{quote.productName}</strong>
-                            <BuyerPill status="RESPONDED" label="Accepted" />
+                            <BuyerPill status="RESPONDED" label="Ready to order" />
                           </span>
                           <span className="bd-quote-mini__meta">
                             {quote.supplier.companyName} · {quote.reference}
                           </span>
                           <span className="bd-quote-mini__price">
-                            {quote.quotedPrice ? formatPrice(quote.quotedPrice, "CAD") : "Price on request"}
-                            {quote.quotedLeadTime ? <small> · {quote.quotedLeadTime}</small> : null}
+                            {quote.pricing ? formatPrice(quote.pricing.total, quote.pricing.currency || "CAD") : "Price on request"}
+                            {(quote.pricing?.deliveryTime || quote.quotedLeadTime) ? <small> · {quote.pricing?.deliveryTime || quote.quotedLeadTime}</small> : null}
                           </span>
                         </Link>
                       </li>
@@ -257,7 +256,7 @@ export function AccountPage() {
                     <CheckCircleIcon />
                     <div>
                       <strong>You are all caught up</strong>
-                      <p>No accepted quotes are waiting for a decision right now.</p>
+                      <p>No quotations are waiting for a decision right now.</p>
                     </div>
                   </div>
                 )}
@@ -328,7 +327,7 @@ export function AccountPage() {
               <BuyerEmptyState
                 icon={<OrdersIcon />}
                 title="No orders yet"
-                description="When you place an order from an accepted quote, your orders and tracking will appear here."
+                description="When you place an order from a priced quotation, your orders and tracking will appear here."
                 action={
                   <Link to="/account/quotations" className="bd-btn bd-btn--primary bd-btn--sm">
                     View quote responses <ArrowRight className="icon-14" />

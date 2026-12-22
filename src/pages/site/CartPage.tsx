@@ -5,6 +5,11 @@ import { ArrowRight, CartIcon, CheckIcon, HeadsetIcon, ShieldCheck } from "@/com
 import { useCart } from "@/hooks/cart.js";
 import { formatPrice, parseJson } from "@/utils/utils.js";
 import { productCategories } from "@/utils/siteData.js";
+import {
+  catalogueCategoryBySlug,
+  isCataloguePartProduct,
+  partModelLabel,
+} from "@/utils/catalogue.js";
 import type { Product } from "@/utils/types.js";
 
 const availabilityLabel = (availability?: Product["availability"]) =>
@@ -13,12 +18,24 @@ const availabilityLabel = (availability?: Product["availability"]) =>
 const availabilityTone = (availability?: Product["availability"]) =>
   availability === "IN_STOCK" ? "stock" : availability === "LIMITED" ? "limited" : "request";
 
+const productImage = (product: Product | Parameters<typeof isCataloguePartProduct>[0]) =>
+  isCataloguePartProduct(product)
+    ? product.image ?? catalogueCategoryBySlug(product.categorySlug)?.image ?? null
+    : parseJson<string[]>(product.images, [])[0] ?? null;
+
 export function CartPage() {
   const { items, count, remove, setQuantity } = useCart();
-  const pricedItems = items.filter(({ product }) => product.price > 0);
-  const allPriced = items.length > 0 && pricedItems.length === items.length;
-  const pricedTotal = pricedItems.reduce((total, { product, quantity }) => total + product.price * quantity, 0);
-  const currency = pricedItems[0]?.product.currency ?? "CAD";
+  const allPriced = items.length > 0 && items.every(({ product }) =>
+    !isCataloguePartProduct(product) && product.price > 0);
+  const pricedTotal = items.reduce((total, { product, quantity }) =>
+    isCataloguePartProduct(product) || product.price <= 0
+      ? total
+      : total + product.price * quantity, 0);
+  const firstPricedItem = items.find(({ product }) =>
+    !isCataloguePartProduct(product) && product.price > 0);
+  const currency = firstPricedItem && !isCataloguePartProduct(firstPricedItem.product)
+    ? firstPricedItem.product.currency
+    : "CAD";
 
   return (
     <div className="cart-v2">
@@ -62,26 +79,36 @@ export function CartPage() {
 
               <div className="cart-v2__list">
                 {items.map(({ product, quantity }) => {
-                  const image = parseJson<string[]>(product.images, [])[0];
-                  const lineTotal = product.price > 0 ? product.price * quantity : null;
-                  const stockLabel = availabilityLabel(product.availability);
+                  const isCataloguePart = isCataloguePartProduct(product);
+                  const image = productImage(product);
+                  const lineTotal = !isCataloguePart && product.price > 0 ? product.price * quantity : null;
+                  const stockLabel = isCataloguePart
+                    ? product.availability ?? ""
+                    : availabilityLabel(product.availability);
+                  const stockTone = isCataloguePart ? "request" : availabilityTone(product.availability);
+                  const categoryName = isCataloguePart
+                    ? catalogueCategoryBySlug(product.categorySlug)?.name ?? "Parts catalogue"
+                    : product.category.name;
+                  const fitment = isCataloguePart
+                    ? partModelLabel(product.models)
+                    : `${product.equipmentBrand ?? "Various"} · ${product.equipmentModel ?? "Confirm fitment"}`;
 
                   return (
                     <article className="cart-v2__item" key={product.id}>
                       <Link to={`/products/${product.slug}`} className="cart-v2__media" aria-label={`View ${product.name}`}>
-                        {image ? <img src={image} alt={product.name} loading="lazy" /> : <span className="image-fallback">Hammer Industrial</span>}
+                        {image ? <img src={image} alt={product.name} loading="lazy" /> : <span className="image-fallback">{isCataloguePart ? "Product image not provided" : "Hammer Industrial"}</span>}
                       </Link>
 
                       <div className="cart-v2__info">
                         <span className="cart-v2__kicker">
-                          {product.category.name}
+                          {categoryName}
                           {product.partNumber ? ` · ${product.partNumber}` : ""}
                         </span>
                         <h3><Link to={`/products/${product.slug}`}>{product.name}</Link></h3>
                         <div className="cart-v2__meta">
-                          <span>{product.equipmentBrand ?? "Various"} · {product.equipmentModel ?? "Confirm fitment"}</span>
+                          <span>{isCataloguePart && product.manufacturer ? `${product.manufacturer} · ` : ""}{fitment}</span>
                           {stockLabel && (
-                            <span className={`cart-v2__stock cart-v2__stock--${availabilityTone(product.availability)}`}>{stockLabel}</span>
+                            <span className={`cart-v2__stock cart-v2__stock--${stockTone}`}>{stockLabel}</span>
                           )}
                         </div>
                       </div>
@@ -100,8 +127,8 @@ export function CartPage() {
 
                       <div className="cart-v2__price">
                         <span className="cart-v2__label">Subtotal</span>
-                        <strong>{lineTotal !== null ? formatPrice(lineTotal, product.currency) : "Price on request"}</strong>
-                        <small>{product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}</small>
+                        <strong>{lineTotal !== null && !isCataloguePart ? formatPrice(lineTotal, product.currency) : "Price on request"}</strong>
+                        <small>{!isCataloguePart && product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}</small>
                       </div>
                     </article>
                   );

@@ -1,6 +1,6 @@
 # Hammer Industrial
 
-Industrial replacement-parts supplier website built with React and Vite. The public site includes part-number search, equipment/manufacturer/availability filters, part dossiers, quote requests with attachments, and an operations-oriented admin workspace.
+Industrial replacement-parts supplier website built with React and Vite. The public site includes a source-based parts catalogue, category and part-number search, part details, quote requests with attachments, and an operations-oriented admin workspace.
 
 ## Run locally
 
@@ -15,7 +15,15 @@ Use `npm run build` as the build command and `dist` as the publish directory. Th
 
 ## Data and authentication
 
-The frontend talks to the API through `src/utils/api.ts`. No demo products or demo suppliers are seeded: the catalogue contains only admin-created categories and supplier submissions that an admin has approved. A fresh local build therefore starts with an empty public catalogue, supplier directory and category navigation until an admin adds categories and approves products.
+The public parts catalogue is a static dataset generated from the client's workbook and served from `public/catalogue/products.json`. Public category navigation and pages use the 14 catalogue categories in `src/utils/siteData.ts`. The existing API-backed admin and supplier product-management workflows remain separate and unchanged; the supplier directory and account features continue to use the API through `src/utils/api.ts`.
+
+To regenerate the static parts dataset from the source workbook on Windows:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\import-parts-catalogue.ps1 -WorkbookPath "C:\path\to\parts-catalogue.xlsx"
+```
+
+The importer writes publishable, confidently categorized parts to `public/catalogue/products.json`. Ambiguous records, missing descriptions and conflicting duplicate descriptions go to `catalogue/review-parts.json`, which is not copied into the public build. The workbook currently has no product images, prices, availability or technical specifications; these remain unavailable in the public catalogue rather than being inferred.
 
 Browser-local development state (session, cart and quote drafts) is kept in `localStorage` under `hi-v2-*` keys.
 

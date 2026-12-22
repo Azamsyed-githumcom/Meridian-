@@ -93,6 +93,52 @@ export type SupplierOrder = {
 
 export type QuotationStatus = "NEW" | "RESPONDED" | "ACCEPTED" | "DECLINED" | "EXPIRED";
 
+export type QuotationLeadStatus =
+  | "NEW_REQUEST"
+  | "UNDER_REVIEW"
+  | "PRICING_PREPARED"
+  | "SENT_TO_CUSTOMER"
+  | "FOLLOW_UP_REQUIRED"
+  | "CLOSED";
+
+export type QuotationSpec = { label: string; value: string };
+
+export type QuotationItem = {
+  id: string;
+  productId?: string | null;
+  name: string;
+  slug?: string | null;
+  partNumber?: string | null;
+  manufacturer?: string | null;
+  model?: string | null;
+  quantity: number;
+  specifications?: QuotationSpec[];
+  image?: string | null;
+  note?: string | null;
+};
+
+export type QuotationPricingLine = {
+  itemId: string;
+  unitPrice: number;
+  total: number;
+};
+
+export type QuotationPricing = {
+  items: QuotationPricingLine[];
+  subtotal: number;
+  shipping: number;
+  taxRate: number;
+  taxAmount: number;
+  total: number;
+  currency: string;
+  deliveryTime?: string | null;
+  paymentTerms?: string | null;
+  notes?: string | null;
+  isDraft: boolean;
+  preparedAt?: string | null;
+  updatedAt?: string | null;
+};
+
 export type SupplierQuotation = {
   id: string;
   reference: string;
@@ -127,6 +173,24 @@ export type SupplierQuotation = {
   adminDecisionAt?: string | null;
   rejectionReason?: string | null;
   orderId?: string | null;
+  // Direct admin-to-customer quotation workflow
+  items?: QuotationItem[];
+  leadStatus?: QuotationLeadStatus;
+  isGuest?: boolean;
+  country?: string | null;
+  pricing?: QuotationPricing | null;
+  internalNotes?: string | null;
+  followUpAt?: string | null;
+  expiresAt?: string | null;
+  whatsAppOpenedAt?: string | null;
+  whatsAppSentAt?: string | null;
+  emailPreparedAt?: string | null;
+  emailSentAt?: string | null;
+  sentAt?: string | null;
+  sentVia?: "WHATSAPP" | "EMAIL" | "DASHBOARD" | "OTHER" | null;
+  submissionId?: string | null;
+  linkedBuyerAt?: string | null;
+  linkedBy?: string | null;
 };
 
 export type SupplierMessage = {
@@ -400,6 +464,10 @@ export type AdminOverview = {
     orderCount: number;
     orderValue: number;
     pendingBuyerQuotes: number;
+    pendingGuestQuotes: number;
+    pendingRegisteredBuyerQuotes: number;
+    totalGuestQuotes: number;
+    totalRegisteredBuyerQuotes: number;
     respondedBuyerQuotes: number;
     acceptedBuyerQuotes: number;
     totalQuotations: number;
@@ -466,6 +534,8 @@ export type User = {
 export type AdminNavCounts = {
   pendingProducts: number;
   pendingBuyerQuotes: number;
+  pendingGuestQuotes: number;
+  pendingRegisteredBuyerQuotes: number;
 };
 
 export type AdminSupplierRecord = User & {
@@ -493,6 +563,24 @@ export type AdminQuotation = SupplierQuotation & {
   supplierId: string;
   supplier: BuyerSupplierRef | null;
   productSlug?: string | null;
+};
+
+export type AdminLeadUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  company: string | null;
+  country: string | null;
+  requestCount: number;
+  totalQuantity: number;
+  openRequests: number;
+  latestRequestId: string;
+  latestReference: string;
+  latestRequestProduct: string;
+  latestRequestAt: string;
+  latestLeadStatus: QuotationLeadStatus;
+  firstRequestAt: string;
 };
 
 export type AdminOrder = SupplierOrder & {

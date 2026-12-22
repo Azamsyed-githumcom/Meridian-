@@ -20,7 +20,8 @@ const AdminProductsPage = lazy(() => import("@/pages/admin/AdminProductsPage.js"
 const AdminReviewDetailPage = lazy(() => import("@/pages/admin/AdminReviewDetailPage.js").then((m) => ({ default: m.AdminReviewDetailPage })));
 const AdminUsersPage = lazy(() => import("@/pages/admin/AdminUsersPage.js").then((m) => ({ default: m.AdminUsersPage })));
 const AdminSupplierQuotationsPage = lazy(() => import("@/pages/admin/AdminSupplierQuotationsPage.js").then((m) => ({ default: m.AdminSupplierQuotationsPage })));
-const AdminBuyerQuotationsPage = lazy(() => import("@/pages/admin/AdminBuyerQuotationsPage.js").then((m) => ({ default: m.AdminBuyerQuotationsPage })));
+const AdminQuotationLeadsPage = lazy(() => import("@/pages/admin/AdminQuotationLeadsPage.js").then((m) => ({ default: m.AdminQuotationLeadsPage })));
+const AdminLeadUsersPage = lazy(() => import("@/pages/admin/AdminLeadUsersPage.js").then((m) => ({ default: m.AdminLeadUsersPage })));
 const AdminSuppliersPage = lazy(() => import("@/pages/admin/AdminSuppliersPage.js").then((m) => ({ default: m.AdminSuppliersPage })));
 const AdminBuyersPage = lazy(() => import("@/pages/admin/AdminBuyersPage.js").then((m) => ({ default: m.AdminBuyersPage })));
 const AdminOrdersPage = lazy(() => import("@/pages/admin/AdminOrdersPage.js").then((m) => ({ default: m.AdminOrdersPage })));
@@ -152,7 +153,13 @@ export function App() {
         <Route index element={<AdminOverviewPage />} />
         <Route path="supplier-quotations" element={<AdminSupplierQuotationsPage />} />
         <Route path="supplier-quotations/:id" element={<AdminReviewDetailPage />} />
-        <Route path="buyer-quotations" element={<AdminBuyerQuotationsPage />} />
+        <Route path="lead-quotation" element={<AdminQuotationLeadsPage key="lead-quotation" sourceMode="GUEST" />} />
+        <Route path="registered-buyers-quotations" element={<AdminQuotationLeadsPage key="registered-buyers-quotations" sourceMode="REGISTERED" />} />
+        <Route path="lead-users" element={<AdminLeadUsersPage />} />
+        <Route path="guest-leads" element={<Navigate to="/admin/lead-quotation" replace />} />
+        <Route path="registered-buyer-leads" element={<Navigate to="/admin/registered-buyers-quotations" replace />} />
+        <Route path="quotation-leads" element={<Navigate to="/admin/lead-quotation" replace />} />
+        <Route path="buyer-quotations" element={<Navigate to="/admin/lead-quotation" replace />} />
         <Route path="suppliers" element={<AdminSuppliersPage />} />
         <Route path="buyers" element={<AdminBuyersPage />} />
         <Route path="products" element={<AdminProductsPage />} />

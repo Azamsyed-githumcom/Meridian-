@@ -21,6 +21,11 @@ const LABELS: Record<string, string> = {
   FAILED: "Failed",
   ACTIVE: "Active",
   SUSPENDED: "Suspended",
+  NEW_REQUEST: "New request",
+  UNDER_REVIEW: "Under review",
+  PRICING_PREPARED: "Pricing prepared",
+  SENT_TO_CUSTOMER: "Sent to customer",
+  FOLLOW_UP_REQUIRED: "Follow-up required",
 };
 
 const TONES: Record<string, string> = {
@@ -46,6 +51,11 @@ const TONES: Record<string, string> = {
   FAILED: "rejected",
   ACTIVE: "approved",
   SUSPENDED: "rejected",
+  NEW_REQUEST: "new",
+  UNDER_REVIEW: "pending",
+  PRICING_PREPARED: "processing",
+  SENT_TO_CUSTOMER: "shipped",
+  FOLLOW_UP_REQUIRED: "confirmed",
 };
 
 export function StatusBadge({ status }: { status: string }) {

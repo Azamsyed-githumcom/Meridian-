@@ -1,124 +1,77 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
-import { ProductCard } from "@/components/ProductCard.js";
+import { CatalogueBrandFilter } from "@/components/CatalogueBrandFilter.js";
+import { CatalogueProductCard } from "@/components/CatalogueProductCard.js";
+import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CtaBand, SiteHero } from "@/components/site/PageKit.js";
-import { ArrowRight, SearchIcon } from "@/components/Icons.js";
-import type { Category, Product } from "@/utils/types.js";
+import { ArrowRight } from "@/components/Icons.js";
+import {
+  catalogueBrandOptions,
+  cataloguePartMatchesSearch,
+  loadCatalogue,
+  type CataloguePart,
+} from "@/utils/catalogue.js";
 
-type PartsData = { products: Product[]; categories?: Category[] };
-
-const availabilityOrder = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
+const INITIAL_PRODUCT_COUNT = 70;
+const PRODUCT_BATCH_SIZE = 70;
 
 export function MarketplacePage() {
   const [params, setParams] = useSearchParams();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<CataloguePart[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [searchInput, setSearchInput] = useState(params.get("q") ?? "");
   const [retryKey, setRetryKey] = useState(0);
+  const [displayedCount, setDisplayedCount] = useState(INITIAL_PRODUCT_COUNT);
 
   const q = params.get("q") ?? "";
-  const category = params.get("category") ?? "";
   const manufacturer = params.get("manufacturer") ?? "";
-  const brand = params.get("brand") ?? "";
-  const availability = params.get("availability") ?? "";
-  const sort = params.get("sort") ?? "featured";
+
+  useEffect(() => {
+    setDisplayedCount(INITIAL_PRODUCT_COUNT);
+  }, [q, manufacturer]);
 
   useEffect(() => {
     setSearchInput(q);
   }, [q]);
 
   useEffect(() => {
-    const handle = window.setTimeout(() => {
-      const trimmed = searchInput.trim();
-      if (trimmed === q) return;
-      const next = new URLSearchParams(params);
-      if (trimmed) next.set("q", trimmed);
-      else next.delete("q");
-      next.delete("page");
-      setParams(next, { replace: true });
-    }, 350);
-    return () => window.clearTimeout(handle);
-  }, [searchInput, q, params, setParams]);
-
-  useEffect(() => {
     let active = true;
     setLoading(true);
     setFailed(false);
-    api.get<PartsData>("/products/all")
+    loadCatalogue()
       .then((next) => {
         if (!active) return;
-        setProducts(next.products ?? []);
-        setCategories(next.categories ?? []);
+        setProducts(next);
         setLoading(false);
       })
       .catch((error) => {
         console.error(error);
         if (!active) return;
         setProducts([]);
-        setCategories([]);
         setFailed(true);
         setLoading(false);
       });
     return () => { active = false; };
   }, [retryKey]);
 
-  const manufacturers = useMemo(
-    () => [...new Set(products.map((item) => item.manufacturer).filter((value): value is string => Boolean(value)))].sort(),
-    [products],
-  );
-  const brands = useMemo(
-    () => [...new Set(products.map((item) => item.equipmentBrand).filter((value): value is string => Boolean(value)))].sort(),
-    [products],
-  );
-
+  const brands = useMemo(() => catalogueBrandOptions(products), [products]);
   const matches = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     return products
-      .filter((item) => {
-        if (needle) {
-          const haystack = `${item.name} ${item.summary} ${item.description} ${item.partNumber ?? ""} ${item.manufacturer ?? ""} ${item.equipmentBrand ?? ""} ${item.equipmentModel ?? ""} ${item.partType ?? ""} ${item.supplier?.company ?? ""}`.toLowerCase();
-          if (!haystack.includes(needle)) return false;
-        }
-        if (category && item.category?.slug !== category) return false;
-        if (manufacturer && item.manufacturer !== manufacturer) return false;
-        if (brand && item.equipmentBrand !== brand) return false;
-        if (availability && item.availability !== availability) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        if (sort === "name") return a.name.localeCompare(b.name);
-        if (sort === "part-number") return (a.partNumber ?? "").localeCompare(b.partNumber ?? "");
-        if (sort === "views") return b.views - a.views;
-        if (sort === "availability") {
-          return availabilityOrder[a.availability ?? "ON_REQUEST"] - availabilityOrder[b.availability ?? "ON_REQUEST"];
-        }
-        return Number(b.featured) - Number(a.featured);
-      });
-  }, [products, q, category, manufacturer, brand, availability, sort]);
+      .filter((item) => (!q || cataloguePartMatchesSearch(item, q))
+        && (!manufacturer || item.manufacturer === manufacturer));
+  }, [products, q, manufacturer]);
 
-  const update = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
-    next.delete("page");
-    setParams(next);
-  };
+  const visibleProducts = matches.slice(0, displayedCount);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const search = (value: string) => {
+    setSearchInput(value);
     const next = new URLSearchParams(params);
-    const trimmed = searchInput.trim();
+    const trimmed = value.trim();
     if (trimmed) next.set("q", trimmed);
     else next.delete("q");
     next.delete("page");
-    setParams(next);
-  };
-
-  const clearSearch = () => {
-    setSearchInput("");
-    update({ q: "" });
+    setParams(next, { replace: true });
   };
 
   const clear = () => {
@@ -126,20 +79,20 @@ export function MarketplacePage() {
     setParams(new URLSearchParams(), { replace: true });
   };
 
-  const hasFilters = Boolean(q || category || manufacturer || brand || availability);
+  const hasFilters = Boolean(q || manufacturer);
 
   return (
     <div className="pg-page">
       <SiteHero
         eyebrow="All parts"
         title={<>The full <em>catalogue.</em></>}
-        intro="Search every replacement part by product name, part number, manufacturer or supplier company. Confirmed fitment is only a quote away."
+        intro="Search the supplied parts catalogue by description, part number, manufacturer or equipment model."
         image="/images/hero-desktop.webp"
         imageAlt="Hammer Industrial replacement parts catalogue"
         badge={{
-          kicker: "Full catalogue",
-          title: "OEM & aftermarket parts",
-          text: "Excavator, dozer and loader components ready to quote.",
+          kicker: `${products.length} listed parts`,
+          title: "Source details preserved",
+          text: "Pricing, availability and images are shown only when provided.",
         }}
         crumbs={[{ label: "Products", to: "/products" }, { label: "All parts" }]}
       >
@@ -147,76 +100,40 @@ export function MarketplacePage() {
         <Link to="/products" className="ns-btn ns-btn--ghost ns-btn--lg">Browse categories</Link>
       </SiteHero>
 
+      <div className="catalogue-sticky-search">
+        <div className="ns-container">
+          <CatalogueSearch
+            value={searchInput}
+            onChange={search}
+            onSubmit={search}
+            parts={products}
+            placeholder="Search part number, name, manufacturer or model"
+            className="catalogue-sticky-search__box"
+          />
+        </div>
+      </div>
+
       <section className="pg-section pg-section--tight">
         <div className="ns-container">
-          <div className="pg-catalog-panel">
-            <form className="pg-catalog-search" onSubmit={submit} role="search">
-              <SearchIcon />
-              <input
-                name="q"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search by product name, part number or company…"
-                aria-label="Search all products"
-                autoComplete="off"
-              />
-              {searchInput && (
-                <button type="button" className="pg-catalog-clear-input" onClick={clearSearch} aria-label="Clear search">&times;</button>
-              )}
-              <button type="submit" className="ns-btn ns-btn--primary">Search</button>
-            </form>
-
-            <div className="pg-catalog-filters">
-              <label>
-                Category
-                <select value={category} onChange={(event) => update({ category: event.target.value })}>
-                  <option value="">All categories</option>
-                  {categories.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
-                </select>
-              </label>
-              <label>
-                Manufacturer
-                <select value={manufacturer} onChange={(event) => update({ manufacturer: event.target.value })}>
-                  <option value="">All manufacturers</option>
-                  {manufacturers.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label>
-                Equipment brand
-                <select value={brand} onChange={(event) => update({ brand: event.target.value })}>
-                  <option value="">All brands</option>
-                  {brands.map((item) => <option key={item} value={item}>{item}</option>)}
-                </select>
-              </label>
-              <label>
-                Availability
-                <select value={availability} onChange={(event) => update({ availability: event.target.value })}>
-                  <option value="">Any availability</option>
-                  <option value="IN_STOCK">In stock</option>
-                  <option value="LIMITED">Limited stock</option>
-                  <option value="ON_REQUEST">On request</option>
-                </select>
-              </label>
-              <label>
-                Sort
-                <select value={sort} onChange={(event) => update({ sort: event.target.value })}>
-                  <option value="featured">Featured</option>
-                  <option value="name">Name (A–Z)</option>
-                  <option value="part-number">Part number</option>
-                  <option value="views">Most viewed</option>
-                  <option value="availability">Availability</option>
-                </select>
-              </label>
-              {hasFilters && (
-                <button type="button" className="pg-filter-clear" onClick={clear}>Clear all</button>
-              )}
-            </div>
-          </div>
+          {!loading && !failed && (
+            <CatalogueBrandFilter
+              brands={brands}
+              selected={manufacturer}
+              totalCount={products.length}
+              onSelect={(brand) => {
+                const next = new URLSearchParams(params);
+                if (brand) next.set("manufacturer", brand);
+                else next.delete("manufacturer");
+                next.delete("page");
+                setParams(next, { replace: true });
+              }}
+            />
+          )}
 
           <div className="pg-catalog-meta">
             <p>
               {loading ? "Searching catalogue…" : (
-                <>Showing <strong>{matches.length}</strong> of <strong>{products.length}</strong> part{products.length === 1 ? "" : "s"}</>
+                <>Showing <strong>{visibleProducts.length}</strong> of <strong>{matches.length}</strong> matching parts ({products.length} total)</>
               )}
               {q && !loading ? <> for &ldquo;{q}&rdquo;</> : null}
             </p>
@@ -239,24 +156,32 @@ export function MarketplacePage() {
               </div>
             </div>
           ) : matches.length ? (
-            <>
-              <div className="pg-product-grid">
-                {matches.map((product, index) => (
-                  <ProductCard key={product.id} product={product} index={index} />
+            <div className="catalogue-part-list">
+                {visibleProducts.map((part) => (
+                  <CatalogueProductCard key={part.id} part={part} />
                 ))}
-              </div>
-              <div className="pg-catalog-sentinel">
-                <span className="pg-catalog-end">All {matches.length} parts shown</span>
-              </div>
-            </>
+            </div>
           ) : (
             <div className="pg-empty">
               <h2>No parts matched your search.</h2>
-              <p>Try a different product name, part number, manufacturer or company. Our sourcing team can still locate the right component for your machine.</p>
+              <p>Try a different description, part number, manufacturer or equipment model. Our sourcing team can still help identify it.</p>
               <div className="pg-empty__actions">
                 <button type="button" className="ns-btn ns-btn--ghost" onClick={clear}>Clear filters</button>
                 <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>
               </div>
+            </div>
+          )}
+
+          {!loading && !failed && displayedCount < matches.length && (
+            <div className="catalogue-load-more">
+              <p aria-live="polite">Showing {visibleProducts.length} of {matches.length} matching parts</p>
+              <button
+                type="button"
+                className="catalogue-load-more__trigger"
+                onClick={() => setDisplayedCount((current) => Math.min(current + PRODUCT_BATCH_SIZE, matches.length))}
+              >
+                Show More Products
+              </button>
             </div>
           )}
         </div>

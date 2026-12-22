@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "@/utils/api.js";
 import { CategoryGallery, type GalleryEntry } from "@/components/CategoryGallery.js";
+import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { QuantityStepper } from "@/components/QuantityStepper.js";
 import { Breadcrumbs } from "@/components/site/PageKit.js";
+import { CatalogueProductPage } from "@/components/CatalogueProductPage.js";
 import { ArrowRight, CartIcon, CheckIcon } from "@/components/Icons.js";
 import { formatPrice, parseJson, type SpecItem } from "@/utils/utils.js";
 import type { Product } from "@/utils/types.js";
@@ -53,6 +55,7 @@ function buildGalleryEntries(product: Product, related: Product[]): GalleryEntry
 
 export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   const { add } = useCart();
   const [data, setData] = useState<ProductData | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -60,13 +63,14 @@ export function ProductPage() {
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
   const galleryEntries = useMemo(
     () => (data ? buildGalleryEntries(data.product, data.related) : []),
     [data],
   );
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || slug.startsWith("part-")) return;
     setData(null);
     setNotFound(false);
     setFailed(false);
@@ -89,6 +93,10 @@ export function ProductPage() {
     setAdded(false);
     setActiveIndex(0);
   }, [slug]);
+
+  if (slug?.startsWith("part-")) {
+    return <CatalogueProductPage slug={slug} />;
+  }
 
   if (notFound) {
     return (
@@ -144,6 +152,17 @@ export function ProductPage() {
 
   return (
     <div className="pg-page pd-page">
+      <div className="catalogue-sticky-search">
+        <div className="ns-container">
+          <CatalogueSearch
+            value={catalogueSearchQuery}
+            onChange={setCatalogueSearchQuery}
+            onSubmit={(value) => navigate(`/products/all${value.trim() ? `?q=${encodeURIComponent(value.trim())}` : ""}`)}
+            placeholder="Search part number, name, manufacturer or model"
+            className="catalogue-sticky-search__box"
+          />
+        </div>
+      </div>
       <div className="ns-container">
         <div className="pd-crumbs">
           <Breadcrumbs

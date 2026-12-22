@@ -1,50 +1,78 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { api, ApiError } from "@/utils/api.js";
-import { ProductCard } from "@/components/ProductCard.js";
+import { CatalogueBrandFilter } from "@/components/CatalogueBrandFilter.js";
+import { CatalogueProductCard } from "@/components/CatalogueProductCard.js";
+import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
-import { ArrowRight, SearchIcon } from "@/components/Icons.js";
-import { categoryCardsFromApi } from "@/utils/siteData.js";
-import type { Category, Product } from "@/utils/types.js";
+import { ArrowRight } from "@/components/Icons.js";
+import { productCategories } from "@/utils/siteData.js";
+import { categoryImageMeta } from "@/utils/categoryImages.js";
+import {
+  catalogueBrandOptions,
+  cataloguePartMatchesSearch,
+  loadCatalogue,
+  type CataloguePart,
+} from "@/utils/catalogue.js";
 
-type CategoryData = { products: Product[]; categories: Category[] };
-
-const EMPTY_CATEGORIES: Category[] = [];
-const availabilityOrder = { IN_STOCK: 0, LIMITED: 1, ON_REQUEST: 2 } as const;
+const INITIAL_PRODUCT_COUNT = 70;
+const PRODUCT_BATCH_SIZE = 70;
 
 export function CategoryPage() {
   const { categorySlug } = useParams<{ categorySlug: string }>();
   const [params, setParams] = useSearchParams();
-  const [data, setData] = useState<CategoryData | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const [parts, setParts] = useState<CataloguePart[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [displayedCount, setDisplayedCount] = useState(INITIAL_PRODUCT_COUNT);
 
   useEffect(() => {
-    if (!categorySlug) return;
     let active = true;
-    setData(null);
-    setNotFound(false);
+    setParts(null);
     setFailed(false);
-    api.get<CategoryData>(`/products/category/${encodeURIComponent(categorySlug)}`)
+    loadCatalogue()
       .then((next) => {
         if (!active) return;
-        setData({ products: next.products ?? [], categories: next.categories ?? [] });
+        setParts(next);
       })
-      .catch((err) => {
+      .catch((error: unknown) => {
+        console.error(error);
         if (!active) return;
-        if (err instanceof ApiError && err.status === 404) setNotFound(true);
-        else setFailed(true);
+        setFailed(true);
       });
     return () => { active = false; };
-  }, [categorySlug]);
+  }, []);
 
-  const categoryCards = useMemo(
-    () => categoryCardsFromApi(data?.categories ?? EMPTY_CATEGORIES),
-    [data],
+  const q = (params.get("q") ?? "").trim();
+  const manufacturer = params.get("manufacturer") ?? "";
+
+  useEffect(() => {
+    setDisplayedCount(INITIAL_PRODUCT_COUNT);
+  }, [q, manufacturer, categorySlug]);
+
+  const category = productCategories.find((item) => item.slug === categorySlug);
+  const allProducts = useMemo(
+    () => (parts ?? []).filter((part) => part.categorySlug === categorySlug),
+    [parts, categorySlug],
   );
-  const category = categoryCards.find((item) => item.slug === categorySlug);
+  const brands = useMemo(() => catalogueBrandOptions(allProducts), [allProducts]);
+  const matches = useMemo(() => {
+    return allProducts
+      .filter((part) => (!q || cataloguePartMatchesSearch(part, q))
+        && (!manufacturer || part.manufacturer === manufacturer));
+  }, [allProducts, q, manufacturer]);
+  const visibleParts = matches.slice(0, displayedCount);
 
-  if (!data) {
+  if (!category) {
+    return (
+      <div className="ns-container pg-notfound">
+        <span className="ns-eyebrow"><span />Category</span>
+        <h1>Category not found.</h1>
+        <p>The category you are looking for does not exist. Browse all products or choose a category below.</p>
+        <Link to="/products" className="ns-btn ns-btn--primary">View all categories <ArrowRight /></Link>
+      </div>
+    );
+  }
+
+  if (!parts) {
     if (failed) {
       return (
         <div className="ns-container pg-notfound">
@@ -70,60 +98,15 @@ export function CategoryPage() {
     );
   }
 
-  if (notFound || !category) {
-    return (
-      <div className="ns-container pg-notfound">
-        <span className="ns-eyebrow"><span />Category</span>
-        <h1>Category not found.</h1>
-        <p>The category you are looking for does not exist. Browse all products or choose a category below.</p>
-        <Link to="/products" className="ns-btn ns-btn--primary">View all categories <ArrowRight /></Link>
-      </div>
-    );
-  }
-
-  const allProducts = data.products.filter((product) => product.category?.slug === category.slug);
-  const q = (params.get("q") ?? "").trim();
-  const availability = params.get("availability") ?? "";
-  const manufacturer = params.get("manufacturer") ?? "";
-  const brand = params.get("brand") ?? "";
-  const partType = params.get("partType") ?? "";
-  const sort = params.get("sort") ?? "featured";
-
-  const matches = allProducts
-    .filter((product) => {
-      if (q) {
-        const haystack = `${product.name} ${product.summary} ${product.description} ${product.partNumber ?? ""} ${product.manufacturer ?? ""} ${product.equipmentBrand ?? ""} ${product.equipmentModel ?? ""} ${product.partType ?? ""}`.toLowerCase();
-        if (!haystack.includes(q.toLowerCase())) return false;
-      }
-      if (availability && product.availability !== availability) return false;
-      if (manufacturer && product.manufacturer !== manufacturer) return false;
-      if (brand && product.equipmentBrand !== brand) return false;
-      if (partType && product.partType !== partType) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      if (sort === "name") return a.name.localeCompare(b.name);
-      if (sort === "views") return b.views - a.views;
-      if (sort === "availability") {
-        return availabilityOrder[a.availability ?? "ON_REQUEST"] - availabilityOrder[b.availability ?? "ON_REQUEST"];
-      }
-      return Number(b.featured) - Number(a.featured);
-    });
-
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
     setParams(next, { replace: true });
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    update({ q: String(form.get("q") ?? "").trim() });
-  };
-
   const clear = () => setParams(new URLSearchParams(), { replace: true });
-  const hasFilters = Boolean(q || availability || manufacturer || brand || partType);
+  const hasFilters = Boolean(q || manufacturer);
+  const imageMeta = categoryImageMeta[category.slug];
 
   return (
     <div className="pg-page">
@@ -131,10 +114,15 @@ export function CategoryPage() {
         eyebrow={category.short}
         title={category.name}
         intro={category.description}
-        image={category.image}
+        image={imageMeta?.src ?? category.image}
         imageAlt={category.name}
+        imageSrcSet={imageMeta?.webpSrcSet}
+        imageAvifSrcSet={imageMeta?.avifSrcSet}
+        imageSizes="(max-width: 760px) 100vw, 660px"
+        imageWidth={imageMeta?.width ?? 1200}
+        imageHeight={imageMeta?.height ?? 900}
         badge={{
-          kicker: "In stock & ready to quote",
+          kicker: "Parts listed",
           title: `${allProducts.length} parts listed`,
           text: category.subcategories.slice(0, 3).join(" · "),
         }}
@@ -144,77 +132,73 @@ export function CategoryPage() {
         <Link to="/products/all" className="ns-btn ns-btn--ghost ns-btn--lg">Explore All Products</Link>
       </SiteHero>
 
+      <div className="catalogue-sticky-search">
+        <div className="ns-container">
+          <CatalogueSearch
+            value={q}
+            onChange={(value) => update({ q: value.trim() })}
+            onSubmit={(value) => update({ q: value.trim() })}
+            parts={parts}
+            categorySlug={category.slug}
+            placeholder={`Search ${category.name.toLowerCase()} by part number, name or model`}
+            className="catalogue-sticky-search__box"
+          />
+        </div>
+      </div>
+
       <section className="pg-section pg-section--tight">
         <div className="ns-container">
-          <div className="pg-cat-strip" aria-label="Product categories">
-            <Link to="/products">
-              All categories
-            </Link>
-            {categoryCards.map((item) => (
-              <Link
-                key={item.slug}
-                to={`/products/category/${item.slug}`}
-                className={item.slug === category.slug ? "is-active" : ""}
-              >
-                <item.icon /> {item.name}
-              </Link>
-            ))}
-          </div>
-
           <div className="pg-cat-list-head">
             <SectionHead
               eyebrow={`${allProducts.length} part${allProducts.length === 1 ? "" : "s"}`}
-              title={<>Available in <em>{category.name}.</em></>}
+              title={<>Listed in <em>{category.name}.</em></>}
               intro={category.subcategories.length
                 ? `Sub-categories include ${category.subcategories.join(", ")}. Send a part number for confirmed fitment and pricing.`
                 : "Send a part number for confirmed fitment and pricing."}
             />
           </div>
 
-          <div className="pg-cat-toolbar">
-            <form className="pg-cat-search" onSubmit={submit} role="search">
-              <SearchIcon />
-              <input
-                key={q}
-                name="q"
-                defaultValue={q}
-                placeholder={`Search ${category.name.toLowerCase()} by name, part number or model`}
-                aria-label="Search this category"
-              />
-              <button type="submit" className="ns-btn ns-btn--primary">Search</button>
-            </form>
-            <label className="pg-cat-sort">
-              Sort
-              <select value={sort} onChange={(event) => update({ sort: event.target.value })}>
-                <option value="featured">Featured</option>
-                <option value="name">Name (A–Z)</option>
-                <option value="availability">Availability</option>
-                <option value="views">Most viewed</option>
-              </select>
-            </label>
-          </div>
+          <CatalogueBrandFilter
+            brands={brands}
+            selected={manufacturer}
+            totalCount={allProducts.length}
+            onSelect={(brand) => update({ manufacturer: brand })}
+          />
 
           <div className="pg-filter-row">
             {hasFilters && (
               <button type="button" className="pg-filter-clear" onClick={clear}>Clear filters</button>
             )}
-            <span className="pg-filter-count">{matches.length} of {allProducts.length} parts</span>
+            <span className="pg-filter-count">{visibleParts.length} of {matches.length} matching parts</span>
           </div>
 
           {matches.length ? (
-            <div className="pg-product-grid">
-              {matches.map((product, index) => (
-                <ProductCard key={product.id} product={product} index={index} />
-              ))}
+            <div className="catalogue-part-list">
+                {visibleParts.map((part) => (
+                  <CatalogueProductCard key={part.id} part={part} />
+                ))}
             </div>
           ) : (
             <div className="pg-empty">
-              <h2>{hasFilters ? "No parts matched your filters." : "No approved parts in this category yet."}</h2>
+              <h2>{hasFilters ? "No parts matched your filters." : "No confidently classified parts in this category yet."}</h2>
               <p>Try a different part number or clear the filters. Our sourcing team can still locate the right component for your machine.</p>
               <div className="pg-empty__actions">
                 <button type="button" className="ns-btn ns-btn--ghost" onClick={clear}>Clear filters</button>
                 <Link to="/quote" className="ns-btn ns-btn--primary">Request a quote <ArrowRight /></Link>
               </div>
+            </div>
+          )}
+
+          {displayedCount < matches.length && (
+            <div className="catalogue-load-more">
+              <p aria-live="polite">Showing {visibleParts.length} of {matches.length} matching parts</p>
+              <button
+                type="button"
+                className="catalogue-load-more__trigger"
+                onClick={() => setDisplayedCount((current) => Math.min(current + PRODUCT_BATCH_SIZE, matches.length))}
+              >
+                Show More Products
+              </button>
             </div>
           )}
         </div>

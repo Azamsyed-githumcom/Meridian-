@@ -30,6 +30,9 @@ export function SiteHero({
   imageAlt,
   imageWidth = 1200,
   imageHeight = 900,
+  imageSrcSet,
+  imageAvifSrcSet,
+  imageSizes,
   badge,
   aside,
   asideLabel,
@@ -45,6 +48,9 @@ export function SiteHero({
   imageAlt?: string;
   imageWidth?: number;
   imageHeight?: number;
+  imageSrcSet?: string;
+  imageAvifSrcSet?: string;
+  imageSizes?: string;
   badge?: HeroBadge;
   aside?: ReactNode;
   asideLabel?: string;
@@ -80,15 +86,23 @@ export function SiteHero({
           ) : image ? (
             <div className="pg-shero__media">
               <div className="pg-shero__frame">
-                <img
-                  src={image}
-                  alt={imageAlt ?? ""}
-                  width={imageWidth}
-                  height={imageHeight}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                />
+                <picture style={{ display: "contents" }}>
+                  {imageAvifSrcSet && (
+                    <source type="image/avif" srcSet={imageAvifSrcSet} sizes={imageSizes} />
+                  )}
+                  {imageSrcSet && (
+                    <source type="image/webp" srcSet={imageSrcSet} sizes={imageSizes} />
+                  )}
+                  <img
+                    src={image}
+                    alt={imageAlt ?? ""}
+                    width={imageWidth}
+                    height={imageHeight}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+                </picture>
               </div>
               {badge && (
                 <div className="pg-shero__badge">

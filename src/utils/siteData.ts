@@ -1,5 +1,3 @@
-import type { Category } from "./types.js";
-import { categories } from "./mockData.js";
 import {
   BoxesIcon,
   CogIcon,
@@ -33,55 +31,148 @@ export type ProductCategory = {
   subcategories: string[];
 };
 
-const categoryIcons: Record<string, typeof HydraulicIcon> = {
-  "ground-engaging": GroundEngagingIcon,
-  hydraulics: HydraulicIcon,
-  undercarriage: UndercarriageIcon,
-  engine: EngineIcon,
-  drivetrain: DumpTruckIcon,
-  "service-tools": WrenchIcon,
-};
-
-export const categoryIcon = (slug?: string) =>
-  (slug ? categoryIcons[slug] : undefined) ?? CogIcon;
-
-export const categoryCardsFromApi = (categories: Category[]): ProductCategory[] =>
-  categories.map((category) => {
-    const subcategories = category.subcategories ?? [];
-    return {
-      slug: category.slug,
-      name: category.name,
-      short: category.name,
-      description: category.description,
-      image: category.imageUrl,
-      icon: categoryIcon(category.slug),
-      tags: subcategories.slice(0, 3),
-      subcategories,
-    };
-  });
-
-const categoryShortNames: Record<string, string> = {
-  "ground-engaging": "Ground Engaging",
-  hydraulics: "Hydraulics",
-  undercarriage: "Undercarriage",
-  engine: "Engine",
-  drivetrain: "Drivetrain",
-  "service-tools": "Service & Repair",
-};
-
-export const productCategories: ProductCategory[] = categories.map((category) => {
-  const subcategories = category.subcategories ?? [];
-  return {
-    slug: category.slug,
-    name: category.name,
-    short: categoryShortNames[category.slug] ?? category.name,
-    description: category.description,
-    image: category.imageUrl,
-    icon: categoryIcon(category.slug),
-    tags: subcategories.slice(0, 3),
-    subcategories,
-  };
-});
+export const productCategories: ProductCategory[] = [
+  {
+    slug: "hydraulic-components",
+    name: "Hydraulic Components",
+    short: "Hydraulics",
+    description: "Hydraulic parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/hydraulic-components-488.webp",
+    icon: HydraulicIcon,
+    tags: ["Pumps", "Valves", "Cylinder components"],
+    subcategories: ["Pumps", "Valves", "Cylinder components", "Accumulators", "Hydraulic parts"],
+  },
+  {
+    slug: "engine-components",
+    name: "Engine Components",
+    short: "Engine",
+    description: "Engine-related parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/engine-components-1000.webp",
+    icon: EngineIcon,
+    tags: ["Engine components"],
+    subcategories: ["Engine components"],
+  },
+  {
+    slug: "electrical-components",
+    name: "Electrical Components",
+    short: "Electrical",
+    description: "Electrical parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/electrical-components-800.webp",
+    icon: CogIcon,
+    tags: ["Starting", "Alternators", "Electrical"],
+    subcategories: ["Alternators", "Starting and electrical"],
+  },
+  {
+    slug: "bearings-bushings",
+    name: "Bearings & Bushings",
+    short: "Bearings",
+    description: "Bearings and bushings identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/bearings-bushings-975.webp",
+    icon: CogIcon,
+    tags: ["Bearings", "Bushings", "Races"],
+    subcategories: ["Bushings", "Bearings and races"],
+  },
+  {
+    slug: "seals-o-rings-gaskets",
+    name: "Seals, O-Rings & Gaskets",
+    short: "Seals",
+    description: "Seals, O-rings and gaskets identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/seals-o-rings-gaskets-1200.webp",
+    icon: WrenchIcon,
+    tags: ["Seals", "O-rings", "Gaskets"],
+    subcategories: ["O-rings and backup rings", "Gaskets", "Seals and seal kits"],
+  },
+  {
+    slug: "fasteners-hardware",
+    name: "Fasteners & Hardware",
+    short: "Fasteners",
+    description: "Fasteners and hardware identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/fasteners-hardware-800.webp",
+    icon: WrenchIcon,
+    tags: ["Bolts", "Nuts", "Washers"],
+    subcategories: ["Bolts and hardware", "Nuts", "Washers"],
+  },
+  {
+    slug: "suspension-steering",
+    name: "Suspension & Steering",
+    short: "Suspension",
+    description: "Suspension and steering parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/suspension-steering-600.webp",
+    icon: TruckIcon,
+    tags: ["Suspension", "Steering", "Linkage"],
+    subcategories: ["Steering and linkage", "Suspension components"],
+  },
+  {
+    slug: "transmission-drivetrain",
+    name: "Transmission & Drivetrain",
+    short: "Drivetrain",
+    description: "Transmission and drivetrain parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/transmission-drivetrain-1200.webp",
+    icon: DumpTruckIcon,
+    tags: ["Transmission", "Drive components"],
+    subcategories: ["Transmission and drive components"],
+  },
+  {
+    slug: "brake-components",
+    name: "Brake Components",
+    short: "Brakes",
+    description: "Brake parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/brake-components-400.webp",
+    icon: CogIcon,
+    tags: ["Brake components"],
+    subcategories: ["Brake components"],
+  },
+  {
+    slug: "cooling-system-components",
+    name: "Cooling System Components",
+    short: "Cooling",
+    description: "Cooling-system parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/cooling-system-components-1200.webp",
+    icon: EngineIcon,
+    tags: ["Cooling components"],
+    subcategories: ["Cooling components"],
+  },
+  {
+    slug: "fuel-system-components",
+    name: "Fuel System Components",
+    short: "Fuel",
+    description: "Fuel-system parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/fuel-system-components-600.webp",
+    icon: EngineIcon,
+    tags: ["Fuel components"],
+    subcategories: ["Fuel components"],
+  },
+  {
+    slug: "wheels-hubs-axles",
+    name: "Wheels, Hubs & Axles",
+    short: "Wheels & Axles",
+    description: "Wheel, hub and axle parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/wheels-hubs-axles-1200.webp",
+    icon: TruckIcon,
+    tags: ["Wheels", "Hubs", "Axles"],
+    subcategories: ["Wheels, hubs and axles"],
+  },
+  {
+    slug: "undercarriage-track-components",
+    name: "Undercarriage & Track Components",
+    short: "Undercarriage",
+    description: "Undercarriage and track parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/undercarriage-track-components-600.webp",
+    icon: UndercarriageIcon,
+    tags: ["Track", "Undercarriage"],
+    subcategories: ["Track and undercarriage"],
+  },
+  {
+    slug: "drilling-feed-system-components",
+    name: "Drilling & Feed System Components",
+    short: "Drilling & Feed",
+    description: "Drilling and feed-system parts identified in the supplied industrial parts catalogue.",
+    image: "/images/categories/drilling-feed-system-components-659.webp",
+    icon: GroundEngagingIcon,
+    tags: ["Drilling", "Feed components"],
+    subcategories: ["Drilling and feed components"],
+  },
+];
 
 export const categoryBySlug = (slug?: string) =>
   productCategories.find((category) => category.slug === slug);
@@ -408,8 +499,8 @@ export const brands: Brand[] = [
 
 export const companyStats = [
   { value: 23, suffix: "+", label: "Years of experience" },
-  { value: 6, suffix: "", label: "Product categories" },
-  { value: 60, suffix: "+", label: "Parts available" },
+  { value: 14, suffix: "", label: "Product categories" },
+  { value: 0, suffix: "", label: "Parts listed" },
   { value: 50, suffix: "+", label: "Global markets" },
 ];
 

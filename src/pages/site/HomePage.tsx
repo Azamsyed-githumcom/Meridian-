@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../../utils/api.js";
-import { ProductCard } from "../../components/ProductCard.js";
+import { CatalogueProductCard } from "../../components/CatalogueProductCard.js";
+import { CategoryPicture } from "../../components/CategoryPicture.js";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { HeroShowcase } from "../../components/home/HeroShowcase.js";
-import { categoryCardsFromApi, companyStats } from "../../utils/siteData.js";
-import type { Category, Product } from "../../utils/types.js";
+import { productCategories, companyStats } from "../../utils/siteData.js";
+import { loadCatalogue, type CataloguePart } from "../../utils/catalogue.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -115,16 +115,6 @@ const news = [
 
 const statIcons = [FactoryIcon, BoxesIcon, CogIcon, GlobeIcon] as const;
 const HOME_FEATURED_PRODUCTS_LIMIT = 8;
-const EMPTY_PRODUCTS: Product[] = [];
-const EMPTY_CATEGORIES: Category[] = [];
-
-type HomeData = {
-  products: Product[];
-  categories: Category[];
-  approvedCount: number;
-  supplierCount: number;
-  pendingCount: number;
-};
 
 export function HomePage() {
   const [activeProductCategory, setActiveProductCategory] = useState("all");
@@ -132,14 +122,17 @@ export function HomePage() {
   const [typedWord, setTypedWord] = useState("");
   const [wordIndex, setWordIndex] = useState(0);
   const [deleting, setDeleting] = useState(false);
-  const [home, setHome] = useState<HomeData | null>(null);
+  const [catalogueParts, setCatalogueParts] = useState<CataloguePart[] | null>(null);
   const [homeFailed, setHomeFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    api.get<HomeData>("/products/home")
-      .then((next) => { if (active) setHome(next); })
-      .catch(() => { if (active) setHomeFailed(true); });
+    loadCatalogue()
+      .then((next) => { if (active) setCatalogueParts(next); })
+      .catch((error: unknown) => {
+        console.error(error);
+        if (active) setHomeFailed(true);
+      });
     return () => { active = false; };
   }, []);
 
@@ -155,17 +148,17 @@ export function HomePage() {
     }, complete && !deleting ? 1300 : deleting ? 55 : 95);
     return () => window.clearTimeout(timer);
   }, [deleting, typedWord, wordIndex]);
-  const products = home?.products ?? EMPTY_PRODUCTS;
-  const categoryCards = useMemo(() => categoryCardsFromApi(home?.categories ?? EMPTY_CATEGORIES), [home]);
+  const products = catalogueParts ?? [];
+  const categoryCards = productCategories;
   const filteredProducts = useMemo(() => {
     if (activeProductCategory !== "all") {
-      return products.filter((product) => product.category?.slug === activeProductCategory);
+      return products.filter((product) => product.categorySlug === activeProductCategory);
     }
     const groups = categoryCards.map((card) =>
-      products.filter((product) => product.category?.slug === card.slug),
+      products.filter((product) => product.categorySlug === card.slug),
     );
     const rounds = Math.max(0, ...groups.map((group) => group.length));
-    const ordered: Product[] = [];
+    const ordered: CataloguePart[] = [];
     const seen = new Set<string>();
     for (let index = 0; index < rounds; index += 1) {
       for (const group of groups) {
@@ -185,7 +178,7 @@ export function HomePage() {
   const selectedCategory = categoryCards.find((category) => category.slug === activeProductCategory);
   const stats = companyStats.map((stat, index) => {
     if (index === 1) return { ...stat, value: categoryCards.length, suffix: "" };
-    if (index === 2) return { ...stat, value: home?.approvedCount ?? 0, suffix: "" };
+    if (index === 2) return { ...stat, value: catalogueParts?.length ?? 0, suffix: "" };
     return stat;
   });
   const selectedIndustry = industries[activeIndustry];
@@ -219,7 +212,7 @@ export function HomePage() {
             <h2 className="ns-h2">Built for the<br /><em>whole machine.</em></h2>
           </Reveal>
           <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <p className="ns-lead">From the cutting edge to the final drive, we supply the replacement parts that keep heavy equipment working.</p>
+            <p className="ns-lead">Browse the supplied industrial parts catalogue across its 14 product categories.</p>
             <Link to="/products" className="ns-link">Browse all categories <ArrowRight /></Link>
           </Reveal>
         </div>
@@ -233,7 +226,14 @@ export function HomePage() {
               className={`ns-cat-card ${index === 0 ? "ns-cat-card--feature" : ""}`}
             >
               <Link to={`/products/category/${category.slug}`} className="ns-cat-card__link">
-                <img src={category.image} alt={category.name} loading="lazy" />
+                <CategoryPicture
+                  category={category}
+                  sizes={
+                    index === 0
+                      ? "(max-width: 680px) 100vw, (max-width: 1080px) 100vw, 820px"
+                      : "(max-width: 680px) 100vw, (max-width: 1080px) 50vw, 410px"
+                  }
+                />
                 <span className="ns-cat-card__shade" />
                 <span className="ns-cat-card__index">0{index + 1}</span>
                 <span className="ns-cat-card__body">
@@ -248,11 +248,6 @@ export function HomePage() {
               </Link>
             </Reveal>
           ))}
-          {!categoryCards.length && (
-            <p className="ns-lead">
-              {homeFailed ? "Categories are unavailable right now." : home ? "No categories have been published yet." : "Loading categories…"}
-            </p>
-          )}
         </div>
       </div>
     </section>
@@ -266,7 +261,7 @@ export function HomePage() {
             <h2 className="ns-h2">Parts for every<br /><em>machine system.</em></h2>
           </Reveal>
           <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <p className="ns-lead">Browse approved replacement parts across every category. Add a part to your cart or open its details for fitment information.</p>
+            <p className="ns-lead">Search the source-listed parts and request a quote when you need pricing or fitment confirmation.</p>
           </Reveal>
         </div>
 
@@ -298,15 +293,15 @@ export function HomePage() {
           Showing {visibleProducts.length} of {filteredProducts.length} products
         </p>
 
-        <div id="home-featured-products" className="pg-product-grid ns-featured__grid">
-          {visibleProducts.map((product, index) => (
-            <Reveal key={product.id} variant="up" delay={Math.min(index * 45, 225)} className="ns-featured__item">
-              <ProductCard product={product} index={index} detailsAction="details" />
+        <div id="home-featured-products" className="catalogue-part-list ns-featured__grid">
+          {visibleProducts.map((part, index) => (
+            <Reveal key={part.id} variant="up" delay={Math.min(index * 45, 225)} className="ns-featured__item">
+              <CatalogueProductCard part={part} />
             </Reveal>
           ))}
           {!visibleProducts.length && (
             <p className="ns-lead">
-              {homeFailed ? "Products are unavailable right now." : home ? "No approved products have been published yet." : "Loading products…"}
+              {homeFailed ? "The catalogue is unavailable right now." : catalogueParts ? "No categorized catalogue parts are available." : "Loading catalogue parts…"}
             </p>
           )}
         </div>

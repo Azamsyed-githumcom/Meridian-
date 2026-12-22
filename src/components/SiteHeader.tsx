@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
 import { useCart } from "@/hooks/cart.js";
+import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { api } from "@/utils/api.js";
 import { companyInfo, siteNav } from "@/utils/siteData.js";
 import { BrandLogo } from "./BrandLogo.js";
@@ -78,11 +79,11 @@ export function SiteHeader() {
     };
   }, [mobileSearchOpen]);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submitSearch = (value: string) => {
     setMenuOpen(false);
     setMobileSearchOpen(false);
-    navigate(`/products/all${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ""}`);
+    setQuery(value);
+    navigate(`/products/all${value.trim() ? `?q=${encodeURIComponent(value.trim())}` : ""}`);
   };
 
   const closeMobileSearch = () => {
@@ -122,24 +123,15 @@ export function SiteHeader() {
             </button>
           </div>
 
-          <form className="ns-topsearch" role="search" onSubmit={submit}>
-            <SearchIcon className="ns-topsearch__icon" />
-            <label htmlFor="site-search" className="sr-only">Search products</label>
-            <input
-              id="site-search"
-              name="q"
-              type="search"
-              autoComplete="off"
-              enterKeyHint="search"
-              placeholder="Search part number, name or brand"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <button type="submit" aria-label="Search products">
-              <span className="ns-topsearch__label">Search</span>
-              <ArrowRight />
-            </button>
-          </form>
+          <CatalogueSearch
+            value={query}
+            onChange={setQuery}
+            onSubmit={submitSearch}
+            variant="header"
+            className="ns-topsearch-wrap"
+            formClassName="ns-topsearch"
+            placeholder="Search part number, name or brand"
+          />
 
           <div className="ns-topbar__side ns-topbar__side--end">
             <span className="ns-topbar__hours">
@@ -159,33 +151,17 @@ export function SiteHeader() {
               if (event.target === event.currentTarget) closeMobileSearch();
             }}
           >
-            <form
-              id="mobile-product-search"
-              className="ns-mobile-search"
-              role="search"
-              aria-label="Search products"
-              onSubmit={submit}
-            >
-              <SearchIcon className="ns-mobile-search__icon" />
-              <label htmlFor="mobile-site-search" className="sr-only">Search products</label>
-              <input
-                ref={mobileSearchInputRef}
-                id="mobile-site-search"
-                name="q"
-                type="search"
-                autoComplete="off"
-                enterKeyHint="search"
-                placeholder="Search part number, name or brand"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <button type="submit" className="ns-mobile-search__submit" aria-label="Search products">
-                <ArrowRight />
-              </button>
-              <button type="button" className="ns-mobile-search__close" aria-label="Close search" onClick={closeMobileSearch}>
-                <CloseIcon />
-              </button>
-            </form>
+            <CatalogueSearch
+              value={query}
+              onChange={setQuery}
+              onSubmit={submitSearch}
+              variant="mobile"
+              formClassName="ns-mobile-search"
+              formId="mobile-product-search"
+              inputRef={mobileSearchInputRef}
+              onClose={closeMobileSearch}
+              placeholder="Search part number, name or brand"
+            />
           </div>
         )}
       </div>

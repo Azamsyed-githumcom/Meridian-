@@ -1,13 +1,15 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Product } from "@/utils/types.js";
+import type { CataloguePart } from "@/utils/catalogue.js";
 
-export type CartItem = { product: Product; quantity: number };
+export type CartProduct = Product | CataloguePart;
+export type CartItem = { product: CartProduct; quantity: number };
 
 type CartContextValue = {
   items: CartItem[];
   count: number;
   has: (id: string) => boolean;
-  add: (product: Product, quantity?: number) => void;
+  add: (product: CartProduct, quantity?: number) => void;
   remove: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   clear: () => void;
@@ -47,7 +49,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const value = useMemo<CartContextValue>(() => {
-    const add = (product: Product, quantity = 1) =>
+    const add = (product: CartProduct, quantity = 1) =>
       setItems((current) => {
         const amount = clamp(quantity);
         const existing = current.find((item) => item.product.id === product.id);

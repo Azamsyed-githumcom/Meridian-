@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
   CheckCircleIcon,
   FilePlusIcon,
+  HeadsetIcon,
   HourglassIcon,
   MailIcon,
   OrdersIcon,
@@ -130,12 +131,12 @@ export function AdminOverviewPage() {
     trend?: number;
   }[] = [
     { label: "Supplier submissions", value: String(metrics.pending).padStart(2, "0"), note: metrics.rejected > 0 ? `${metrics.rejected} need changes` : "Pending review queue", icon: HourglassIcon, tone: "gold", href: "/admin/supplier-quotations" },
-    { label: "Buyer quotations", value: String(metrics.pendingBuyerQuotes).padStart(2, "0"), note: `${metrics.totalQuotations} quotations total`, icon: QuoteIcon, tone: "orange", href: "/admin/buyer-quotations" },
+    { label: "Lead Quotation", value: String(metrics.pendingGuestQuotes).padStart(2, "0"), note: `${metrics.totalGuestQuotes} lead quotations total`, icon: HeadsetIcon, tone: "orange", href: "/admin/lead-quotation" },
     { label: "Suppliers", value: metrics.suppliers.toLocaleString(), note: `${metrics.verifiedSuppliers} verified · ${metrics.activeSuppliers} active`, icon: StoreIcon, tone: "blue", href: "/admin/suppliers" },
     { label: "Buyers", value: metrics.buyers.toLocaleString(), note: `${metrics.activeBuyers} active accounts`, icon: UserIcon, tone: "blue", href: "/admin/buyers" },
     { label: "Products", value: metrics.totalProducts.toLocaleString(), note: `${metrics.approved} published · ${metrics.drafts} drafts`, icon: PackageIcon, tone: "green", href: "/admin/products" },
     { label: "Orders", value: metrics.totalOrders.toLocaleString(), note: `${metrics.activeOrders} active · ${formatPrice(metrics.orderValue)} value`, icon: OrdersIcon, tone: "green", href: "/admin/orders" },
-    { label: "Quotations", value: metrics.totalQuotations.toLocaleString(), note: `${metrics.respondedBuyerQuotes} responded · ${metrics.acceptedBuyerQuotes} accepted`, icon: QuoteIcon, tone: "gold", href: "/admin/buyer-quotations" },
+    { label: "Registered Buyers Quotations", value: String(metrics.pendingRegisteredBuyerQuotes).padStart(2, "0"), note: `${metrics.totalRegisteredBuyerQuotes} buyer quotations total`, icon: ShieldCheck, tone: "gold", href: "/admin/registered-buyers-quotations" },
     { label: "Platform order value", value: formatPrice(metrics.orderValue), note: `${metrics.orderCount} active orders`, icon: WalletIcon, tone: "orange", trend: valueTrend, href: "/admin/orders" },
   ];
 
