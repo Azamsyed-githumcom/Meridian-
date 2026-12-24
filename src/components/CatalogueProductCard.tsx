@@ -17,7 +17,6 @@ export function CatalogueProductCard({ part }: { part: CataloguePart }) {
   const description = part.description !== part.name
     ? part.description
     : part.alternateDescriptions[0] ?? "";
-  const quoteHref = `/quote?part=${encodeURIComponent(part.partNumber)}&machine=${encodeURIComponent(part.models.join(", "))}`;
 
   return (
     <article className="catalogue-part-row">
@@ -69,11 +68,9 @@ export function CatalogueProductCard({ part }: { part: CataloguePart }) {
 
       <div className="catalogue-part-row__actions">
         <Link to={`/products/${part.slug}`} className="pc-btn pc-btn--ghost">View Details</Link>
-        <button type="button" className="pc-btn pc-btn--primary" onClick={() => add(part)}>
-          <CartIcon /> Add to Cart
+        <button type="button" className="pc-btn pc-btn--primary" onClick={() => add(part)} disabled={inCart}>
+          <CartIcon /> {inCart ? "Added" : "Add to Cart"}
         </button>
-        {inCart && <Link to="/cart" className="catalogue-part-row__cart-link">In your parts list · View cart</Link>}
-        <Link to={quoteHref} className="catalogue-part-row__quote">Request a quote instead</Link>
       </div>
     </article>
   );

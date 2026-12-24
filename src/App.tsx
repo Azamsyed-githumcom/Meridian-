@@ -15,6 +15,7 @@ const BuyerQuotationsPage = lazy(() => import("@/pages/account/BuyerQuotationsPa
 const BuyerSavedPage = lazy(() => import("@/pages/account/BuyerSavedPage.js").then((m) => ({ default: m.BuyerSavedPage })));
 const BuyerSecurityPage = lazy(() => import("@/pages/account/BuyerSecurityPage.js").then((m) => ({ default: m.BuyerSecurityPage })));
 const AdminCategoriesPage = lazy(() => import("@/pages/admin/AdminCategoriesPage.js").then((m) => ({ default: m.AdminCategoriesPage })));
+const AdminLoginPage = lazy(() => import("@/pages/admin/AdminLoginPage.js").then((m) => ({ default: m.AdminLoginPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/admin/AdminOverviewPage.js").then((m) => ({ default: m.AdminOverviewPage })));
 const AdminProductsPage = lazy(() => import("@/pages/admin/AdminProductsPage.js").then((m) => ({ default: m.AdminProductsPage })));
 const AdminReviewDetailPage = lazy(() => import("@/pages/admin/AdminReviewDetailPage.js").then((m) => ({ default: m.AdminReviewDetailPage })));
@@ -101,6 +102,7 @@ export function App() {
         <Route path="cart" element={<CartPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="login" element={<LoginPage />} />
+        <Route path="admin-login" element={<AdminLoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="suppliers" element={<SuppliersPage />} />
         <Route path="suppliers/:slug" element={<SupplierProfilePage />} />

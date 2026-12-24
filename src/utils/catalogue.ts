@@ -1,6 +1,33 @@
 import { productCategories } from "./siteData.js";
 import type { Product } from "./types.js";
 
+export function mergeDynamicCatalogueParts(
+  staticParts: CataloguePart[],
+  dynamicProducts: Product[],
+): CataloguePart[] {
+  const staticIds = new Set(staticParts.map((part) => part.id));
+  const dynamicParts: CataloguePart[] = dynamicProducts
+    .filter((product) => !staticIds.has(product.id) && !staticIds.has(`dynamic-${product.id}`))
+    .map((product) => ({
+      id: `dynamic-${product.id}`,
+      slug: product.slug,
+      partNumber: product.partNumber ?? "",
+      name: product.name,
+      description: product.description,
+      alternateDescriptions: [],
+      type: product.partType ?? null,
+      manufacturer: product.manufacturer ?? product.equipmentBrand ?? "",
+      models: product.equipmentModel ? [product.equipmentModel] : [],
+      categorySlug: product.category?.slug ?? "others",
+      subcategory: null,
+      image: product.images?.[0] ?? null,
+      availability: product.availability ?? null,
+      specifications: Array.isArray(product.specifications) ? product.specifications : [],
+      sourceRows: [],
+    }));
+  return [...dynamicParts, ...staticParts];
+}
+
 export type CataloguePart = {
   id: string;
   slug: string;

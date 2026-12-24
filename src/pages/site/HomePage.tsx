@@ -5,7 +5,9 @@ import { CategoryPicture } from "../../components/CategoryPicture.js";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { HeroShowcase } from "../../components/home/HeroShowcase.js";
 import { productCategories, companyStats } from "../../utils/siteData.js";
-import { loadCatalogue, type CataloguePart } from "../../utils/catalogue.js";
+import { loadCatalogue, mergeDynamicCatalogueParts, type CataloguePart } from "../../utils/catalogue.js";
+import { api } from "../../utils/api.js";
+import type { Product } from "../../utils/types.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -127,8 +129,13 @@ export function HomePage() {
 
   useEffect(() => {
     let active = true;
-    loadCatalogue()
-      .then((next) => { if (active) setCatalogueParts(next); })
+    Promise.all([
+      loadCatalogue(),
+      api.get<{ products: Product[] }>("/marketplace").catch(() => ({ products: [] })),
+    ])
+      .then(([catalogue, dynamic]) => {
+        if (active) setCatalogueParts(mergeDynamicCatalogueParts(catalogue, dynamic.products));
+      })
       .catch((error: unknown) => {
         console.error(error);
         if (active) setHomeFailed(true);

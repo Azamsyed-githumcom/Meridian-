@@ -41,11 +41,6 @@ export function AuthForm({
     e.preventDefault();
     setPending(true);
     setState({ status: "idle" });
-    const workspaceTab = mode === "login" ? window.open("about:blank", "_blank") : null;
-    if (workspaceTab) {
-      workspaceTab.document.title = "Signing in…";
-      workspaceTab.document.body.textContent = "Signing in to your workspace…";
-    }
     const form = new FormData(e.currentTarget);
     const body = Object.fromEntries(form.entries());
     if (mode === "login") delete body.role;
@@ -56,16 +51,8 @@ export function AuthForm({
         body,
       );
       await refresh();
-      const destination = destinationFor(res, role);
-      if (workspaceTab && !workspaceTab.closed) {
-        workspaceTab.opener = null;
-        workspaceTab.location.replace(new URL(destination, window.location.origin).toString());
-        setState({ status: "success", message: "Your workspace has opened in a new tab." });
-      } else {
-        navigate(destination);
-      }
+      navigate(destinationFor(res, role));
     } catch (err) {
-      if (workspaceTab && !workspaceTab.closed) workspaceTab.close();
       if (err instanceof ApiError) {
         setState({ status: "error", message: err.message, errors: err.errors });
       } else {

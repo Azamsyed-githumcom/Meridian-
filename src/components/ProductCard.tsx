@@ -51,7 +51,7 @@ export function ProductCard({
             View Details
           </Link>
           <button type="button" className="pc-btn pc-btn--primary" onClick={() => add(product)} disabled={inCart}>
-            {inCart ? "In Cart" : "Add to Cart"}
+            {inCart ? "Added" : "Add to Cart"}
           </button>
         </div>
       </div>

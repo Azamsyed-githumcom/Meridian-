@@ -122,6 +122,12 @@
   height: 16px;
 }
 
+.ns-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .ns-btn--primary {
   background: var(--ns-orange);
   color: #fff;

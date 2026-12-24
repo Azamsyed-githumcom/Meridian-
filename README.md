@@ -29,12 +29,9 @@ Browser-local development state (session, cart and quote drafts) is kept in `loc
 
 ### Admin bootstrap
 
-Sign in at `/login` with:
+Administrators sign in at `/admin-login`. Admin accounts are provisioned server-side with the Supabase service-role key; passwords are never stored in this repository, browser code or `VITE_*` variables. Migration `010_single_admin_guard.sql` and RLS ensure only one `ADMIN` profile can exist.
 
-- Email: `admin@hammerindustrial.com`
-- Password: `Admin@123`
-
-The role is resolved from the stored account; the role selector on the sign-in form does not grant admin access.
+See `SUPABASE_SETUP.md` section 4 for the secure provisioning steps. Buyer and supplier accounts are rejected from admin authentication and cannot access `/admin` routes or privileged operations; administrator accounts are rejected from the public login flow.
 
 ### Admin workflows
 

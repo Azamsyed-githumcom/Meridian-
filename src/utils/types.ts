@@ -125,6 +125,7 @@ export type QuotationPricingLine = {
 
 export type QuotationPricing = {
   items: QuotationPricingLine[];
+  unitPrice?: number | null;
   subtotal: number;
   shipping: number;
   taxRate: number;

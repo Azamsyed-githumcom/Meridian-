@@ -25,7 +25,8 @@ export function RequireAuth({
   }
 
   if (!user) {
-    return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+    const loginPath = role === "ADMIN" ? "/admin-login" : "/login";
+    return <Navigate to={`${loginPath}?next=${encodeURIComponent(location.pathname)}`} replace />;
   }
 
   if (role && user.role !== role) {

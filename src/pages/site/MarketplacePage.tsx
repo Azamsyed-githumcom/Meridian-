@@ -9,8 +9,11 @@ import {
   catalogueBrandOptions,
   cataloguePartMatchesSearch,
   loadCatalogue,
+  mergeDynamicCatalogueParts,
   type CataloguePart,
 } from "@/utils/catalogue.js";
+import { api } from "@/utils/api.js";
+import type { Product } from "@/utils/types.js";
 
 const INITIAL_PRODUCT_COUNT = 70;
 const PRODUCT_BATCH_SIZE = 70;
@@ -39,10 +42,13 @@ export function MarketplacePage() {
     let active = true;
     setLoading(true);
     setFailed(false);
-    loadCatalogue()
-      .then((next) => {
+    Promise.all([
+      loadCatalogue(),
+      api.get<{ products: Product[] }>("/marketplace").catch(() => ({ products: [] })),
+    ])
+      .then(([catalogue, dynamic]) => {
         if (!active) return;
-        setProducts(next);
+        setProducts(mergeDynamicCatalogueParts(catalogue, dynamic.products));
         setLoading(false);
       })
       .catch((error) => {

@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import { api } from "@/utils/api.js";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase.js";
 
 export type CurrentUser = {
   id: string;
@@ -59,6 +60,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void refresh();
+    if (!isSupabaseConfigured) return;
+    const { data } = supabase.auth.onAuthStateChange(() => {
+      void refresh();
+    });
+    return () => data.subscription.unsubscribe();
   }, [refresh]);
 
   return (

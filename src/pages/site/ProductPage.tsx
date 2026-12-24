@@ -56,12 +56,11 @@ function buildGalleryEntries(product: Product, related: Product[]): GalleryEntry
 export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { add } = useCart();
+  const { add, has } = useCart();
   const [data, setData] = useState<ProductData | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [failed, setFailed] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [added, setAdded] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [catalogueSearchQuery, setCatalogueSearchQuery] = useState("");
   const galleryEntries = useMemo(
@@ -77,7 +76,6 @@ export function ProductPage() {
     api.get<ProductData>(`/products/${slug}`)
       .then((next) => {
         setActiveIndex(0);
-        setAdded(false);
         setQuantity(1);
         setData(next);
       })
@@ -90,7 +88,6 @@ export function ProductPage() {
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     setQuantity(1);
-    setAdded(false);
     setActiveIndex(0);
   }, [slug]);
 
@@ -139,6 +136,7 @@ export function ProductPage() {
   const { product: initialProduct } = data;
   const activeEntry = galleryEntries[activeIndex] ?? galleryEntries[0];
   const product = activeEntry?.product ?? initialProduct;
+  const inCart = has(product.id);
   const specs = parseJson<SpecItem[]>(product.specifications, []);
   const categoryHref = `/products/category/${product.category.slug}`;
   const quoteHref = `/quote?part=${encodeURIComponent(product.partNumber ?? "")}&product=${product.id}&machine=${encodeURIComponent(product.equipmentModel ?? "")}`;
@@ -146,7 +144,6 @@ export function ProductPage() {
 
   const selectProduct = (index: number) => {
     setActiveIndex(index);
-    setAdded(false);
     setQuantity(1);
   };
 
@@ -224,11 +221,12 @@ export function ProductPage() {
               <button
                 type="button"
                 className="ns-btn ns-btn--primary ns-btn--lg"
-                onClick={() => { add(product, quantity); setAdded(true); }}
+                onClick={() => add(product, quantity)}
+                disabled={inCart}
               >
-                <CartIcon /> Add to Cart
+                <CartIcon /> {inCart ? "Added" : "Add to Cart"}
               </button>
-              {added && (
+              {inCart && (
                 <Link to="/cart" className="pd-buy__added">
                   <CheckIcon /> Added — view cart
                 </Link>

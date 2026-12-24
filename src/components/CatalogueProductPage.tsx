@@ -125,12 +125,11 @@ export function CatalogueProductPage({ slug }: { slug: string }) {
               ) : <p>Not provided in the source catalogue.</p>}
             </div>
             <div className="catalogue-part-detail__actions">
-              <button type="button" className="ns-btn ns-btn--dark ns-btn--lg" onClick={() => add(part)}>
-                <CartIcon /> Add to Cart
+              <button type="button" className="ns-btn ns-btn--dark ns-btn--lg" onClick={() => add(part)} disabled={inCart}>
+                <CartIcon /> {inCart ? "Added" : "Add to Cart"}
               </button>
               <Link to={quoteHref} className="ns-btn ns-btn--primary ns-btn--lg">Request a quote <ArrowRight /></Link>
               <Link to={`/products/category/${part.categorySlug}`} className="ns-btn ns-btn--ghost ns-btn--lg">Browse {category?.name ?? "category"}</Link>
-              {inCart && <Link to="/cart" className="catalogue-part-detail__cart-link">In your parts list · View cart</Link>}
             </div>
           </div>
         </section>
