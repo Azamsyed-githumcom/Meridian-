@@ -1,29 +1,19 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { ApiError } from "@/utils/api.js";
+import { useSupplierProduct } from "@/hooks/queries.js";
 import { ProductForm } from "@/components/forms/ProductForm.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
-import { PageHeader } from "@/components/dashboard/DashboardUI.js";
+import { ErrorBanner, PageHeader } from "@/components/dashboard/DashboardUI.js";
 import { ArrowLeft } from "@/components/Icons.js";
 import { formatDate, parseJson, type SpecItem } from "@/utils/utils.js";
-import type { Product, Category } from "@/utils/types.js";
-
-type EditData = { product: Product; categories: Category[] };
 
 export function EditProductPage() {
   const { id } = useParams<{ id: string }>();
-  const [data, setData] = useState<EditData | null>(null);
-  const [notFound, setNotFound] = useState(false);
-
-  useEffect(() => {
-    if (!id) return;
-    api
-      .get<EditData>(`/products/supplier/${id}`)
-      .then(setData)
-      .catch((err) => {
-        if (err?.status === 404) setNotFound(true);
-      });
-  }, [id]);
+  const { data, error, refetch } = useSupplierProduct(id);
+  const notFound = error instanceof ApiError && error.status === 404;
+  const errorMessage = error && !notFound
+    ? error instanceof ApiError ? error.message : "Couldn't load this product. Please try again."
+    : null;
 
   if (notFound) {
     return (
@@ -37,6 +27,14 @@ export function EditProductPage() {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <div className="sd-page">
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
       </div>
     );
   }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { useBuyerInquiries } from "@/hooks/queries.js";
 import { BuyerEmptyState, BuyerLoading, BuyerPageHeader, BuyerPill } from "@/components/buyer/BuyerUI.js";
 import { ArrowRight, ArrowUpRight, ChevronDown, ClockIcon, QuoteIcon, SearchIcon } from "@/components/Icons.js";
 import { formatDate, formatPrice, inquiryStatusLabel, timeAgo } from "@/utils/utils.js";
@@ -17,10 +17,11 @@ const filterLabels: Record<Filter, string> = {
 };
 
 export function BuyerInquiriesPage() {
-  const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
+  const { data, isError } = useBuyerInquiries();
+  const inquiries = data?.inquiries ?? (isError ? [] : null);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
+  const error = isError ? "We could not load your quote requests. Please refresh and try again." : "";
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const toggleDetails = (id: string) => {
@@ -31,24 +32,6 @@ export function BuyerInquiriesPage() {
       return next;
     });
   };
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .get<{ inquiries: Inquiry[] }>("/inquiries/buyer")
-      .then((data) => {
-        if (alive) setInquiries(data.inquiries);
-      })
-      .catch(() => {
-        if (alive) {
-          setInquiries([]);
-          setError("We could not load your quote requests. Please refresh and try again.");
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const counts = useMemo(() => {
     const source = inquiries ?? [];

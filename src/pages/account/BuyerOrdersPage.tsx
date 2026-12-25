@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { useBuyerOrders } from "@/hooks/queries.js";
 import { BuyerEmptyState, BuyerLoading, BuyerPageHeader, BuyerPill } from "@/components/buyer/BuyerUI.js";
 import {
   ArrowRight,
@@ -27,29 +27,12 @@ const tabLabels: Record<Tab, string> = {
 const isActive = (order: BuyerOrder) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
 export function BuyerOrdersPage() {
-  const [orders, setOrders] = useState<BuyerOrder[] | null>(null);
+  const { data, isError } = useBuyerOrders();
+  const orders = data?.orders ?? (isError ? [] : null);
   const [tab, setTab] = useState<Tab>("ALL");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .get<{ orders: BuyerOrder[] }>("/buyer/orders")
-      .then((data) => {
-        if (alive) setOrders(data.orders);
-      })
-      .catch(() => {
-        if (alive) {
-          setOrders([]);
-          setError("We could not load your orders. Please refresh and try again.");
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const error = isError ? "We could not load your orders. Please refresh and try again." : "";
 
   const counts = useMemo(() => {
     const source = orders ?? [];

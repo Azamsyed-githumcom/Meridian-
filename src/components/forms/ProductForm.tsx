@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
 import { FieldError } from "./FieldError.js";
 import { ArrowRight, Plus, TrashIcon } from "../Icons.js";
 import type { ApiState } from "@/utils/types.js";
@@ -41,6 +43,9 @@ export function ProductForm({
   suppliers?: { id: string; label: string }[];
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const supplierQueryKey = ["supplier", user?.id] as const;
   const [state, setState] = useState<ApiState>({ status: "idle" });
   const [pending, setPending] = useState<"draft" | "submit" | null>(null);
   const [existing, setExisting] = useState(values.images);
@@ -114,12 +119,15 @@ export function ProductForm({
     try {
       if (values.id) {
         await api.putForm<{ status: string }>(`/products/${values.id}`, form);
+        await queryClient.invalidateQueries({ queryKey: supplierQueryKey });
         navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?updated=1");
       } else if (isAdmin) {
         await api.postForm<{ status: string }>("/admin/products", form);
+        await queryClient.invalidateQueries({ queryKey: supplierQueryKey });
         navigate(action === "draft" ? "/admin/products?draftSaved=1" : "/admin/products?created=1");
       } else {
         await api.postForm<{ status: string }>("/products", form);
+        await queryClient.invalidateQueries({ queryKey: supplierQueryKey });
         navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?submitted=1");
       }
     } catch (err) {

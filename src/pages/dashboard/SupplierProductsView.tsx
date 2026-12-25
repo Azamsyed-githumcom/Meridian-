@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierProductsInfinite } from "@/hooks/queries.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { ConfirmDialog, DashboardSkeleton, EmptyState, ErrorBanner, PageHeader, Toast } from "@/components/dashboard/DashboardUI.js";
 import {
@@ -38,12 +41,11 @@ export function SupplierProductsView({
   lockedStatus?: "PENDING" | "REJECTED";
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const statusFilter = lockedStatus ?? searchParams.get("status");
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [counts, setCounts] = useState<Counts | null>(null);
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [debounced, setDebounced] = useState(query);
-  const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [busy, setBusy] = useState(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
@@ -75,38 +77,35 @@ export function SupplierProductsView({
     };
   }, [toast]);
 
-  const load = useCallback(() => {
-    setError(null);
-    const params = new URLSearchParams();
-    if (statusFilter) params.set("status", statusFilter);
-    if (debounced) params.set("q", debounced);
-    const qs = params.toString();
-    api
-      .get<{ products: Product[]; counts: Counts }>(`/products/supplier/list${qs ? `?${qs}` : ""}`)
-      .then((d) => {
-        setProducts(d.products);
-        setCounts(d.counts);
-      })
-      .catch((err) => {
-        if (err instanceof ApiError) setError(err.message);
-        else setError("Couldn't load your products. Please try again.");
-      });
-  }, [statusFilter, debounced]);
+  const {
+    data,
+    error,
+    isError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useSupplierProductsInfinite({ status: statusFilter ?? undefined, q: debounced || undefined });
+  const products = data ? data.pages.flatMap((page) => page.products) : null;
+  const counts: Counts | null = data?.pages[0]?.counts ?? null;
+  const errorMessage = isError
+    ? error instanceof ApiError
+      ? error.message
+      : "Couldn't load your products. Please try again."
+    : null;
 
-  useEffect(load, [load]);
+  const refreshWorkspace = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
+  };
 
   const handleDelete = async () => {
     if (!deleting) return;
     setBusy(true);
     try {
       await api.delete(`/products/${deleting.id}`);
-      setProducts((curr) => curr?.filter((p) => p.id !== deleting.id) ?? null);
-      setCounts((curr) =>
-        curr ? { ...curr, ALL: curr.ALL - 1, [deleting.status as keyof Counts]: Math.max(0, (curr[deleting.status as keyof Counts] ?? 1) - 1) } : curr,
-      );
       setToast({ message: `"${deleting.name}" was removed.`, tone: "success" });
-      window.dispatchEvent(new Event("sd:nav-refresh"));
       setDeleting(null);
+      await refreshWorkspace();
     } catch (err) {
       setToast({ message: err instanceof ApiError ? err.message : "Could not remove this product.", tone: "error" });
     } finally {
@@ -118,20 +117,8 @@ export function SupplierProductsView({
     setSubmitting(product.id);
     try {
       await api.post(`/products/${product.id}/submit`);
-      setProducts((curr) =>
-        curr
-          ? statusFilter === "DRAFT"
-            ? curr.filter((p) => p.id !== product.id)
-            : curr.map((p) => (p.id === product.id ? { ...p, status: "PENDING" } : p))
-          : null,
-      );
-      setCounts((curr) =>
-        curr
-          ? { ...curr, DRAFT: Math.max(0, curr.DRAFT - 1), PENDING: curr.PENDING + 1 }
-          : curr,
-      );
       setToast({ message: `"${product.name}" was submitted for approval.`, tone: "success" });
-      window.dispatchEvent(new Event("sd:nav-refresh"));
+      await refreshWorkspace();
     } catch (err) {
       setToast({ message: err instanceof ApiError ? err.message : "Could not submit this product.", tone: "error" });
     } finally {
@@ -208,11 +195,12 @@ export function SupplierProductsView({
         </div>
       </div>
 
-      {error ? (
-        <ErrorBanner message={error} onRetry={load} />
+      {errorMessage ? (
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
       ) : !products ? (
         <DashboardSkeleton rows={3} />
       ) : products.length ? (
+        <>
         <div className="sd-product-grid">
           {products.map((product) => {
             const images = parseJson<string[]>(product.images, []);
@@ -272,6 +260,20 @@ export function SupplierProductsView({
             );
           })}
         </div>
+        {hasNextPage && (
+          <div className="sd-load-more">
+            <button
+              type="button"
+              className="sd-btn sd-btn-ghost"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              aria-busy={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? "Loading more products…" : "Load more products"}
+            </button>
+          </div>
+        )}
+        </>
       ) : (
         <div className="sd-card">
           <EmptyState

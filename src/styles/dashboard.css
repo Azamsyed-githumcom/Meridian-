@@ -1543,3 +1543,9 @@ a.sd-kpi:hover .sd-kpi-arrow { transform: translate(2px, -2px); opacity: 1; colo
   .sd-product-form .image-preview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .sd-reply-foot .sd-btn { width: 100%; }
 }
+
+/* ---------- Pagination -------------------------------------------------- */
+
+.sd-load-more { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 4px; }
+.sd-load-more .sd-btn { min-width: 180px; }
+.sd-load-more small { color: var(--sd-muted, #777268); font-size: 0.68rem; }

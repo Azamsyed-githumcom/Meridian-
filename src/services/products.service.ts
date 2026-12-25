@@ -1,6 +1,14 @@
 import { requireSupabase } from "@/lib/supabase.js";
 import { requireProfile, requireRole } from "@/services/auth.service.js";
-import { fetchProductContext, fetchRows, fetchCategories, fetchProfilesMap, fetchSuppliersMap, fetchProductImagesMap } from "@/services/context.js";
+import {
+  buildProductContext,
+  fetchProductContext,
+  fetchRowsIn,
+  fetchCategories,
+  fetchProfilesMap,
+  fetchSuppliersMap,
+  fetchProductImagesMap,
+} from "@/services/context.js";
 import { ApiError, toApiError, validationError } from "@/services/errors.js";
 import {
   b,
@@ -116,7 +124,7 @@ async function assertCategory(
   options: { currentId?: string; allowInactiveUnchanged?: boolean } = {},
 ) {
   if (!categoryId) return;
-  const categories = await fetchCategories();
+  const categories = await fetchCategories(false);
   const category = categories.map.get(categoryId);
   if (!category) throw validationError({ categoryId: ["Select a valid category."] });
   if (category.isActive === false
@@ -127,7 +135,7 @@ async function assertCategory(
 
 async function attachProductMedia(productId: string, data: Payload, files: File[]) {
   const client = requireSupabase();
-  const existingRows = await fetchRows("product_images", "*").then((rows) => rows.filter((row) => s(row.product_id) === productId));
+  const existingRows = await fetchRowsIn("product_images", "*", "product_id", [productId]);
   const existingUrls = new Set(existingRows.map((row) => s(row.url)).filter(Boolean));
   const urls = collectImageUrls(data);
   const puts: Row[] = [];
@@ -153,6 +161,20 @@ async function mappedProduct(productId: string): Promise<Product> {
   const row = raw.find((item) => s(item.id) === productId);
   if (!row) throw new ApiError("Product not found.", 404);
   return mapProduct(row, ctx);
+}
+
+async function mappedSupplierProduct(productId: string, profile: Row): Promise<Product> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from("products")
+    .select("*")
+    .eq("id", productId)
+    .eq("supplier_id", profile.id)
+    .maybeSingle();
+  if (error) throw toApiError(error);
+  if (!data) throw new ApiError("Product not found.", 404);
+  const ctx = await buildProductContext([data as Row], { profile });
+  return mapProduct(data as Row, ctx);
 }
 
 async function createProductRecord(profile: Row, data: Payload, files: File[], options: { status: "DRAFT" | "PENDING" | "APPROVED"; supplierId?: string }) {
@@ -181,7 +203,9 @@ async function createProductRecord(profile: Row, data: Payload, files: File[], o
   if (error) throw toApiError(error);
   const productId = s((inserted as Row).id);
   await attachProductMedia(productId, data, files);
-  return mappedProduct(productId);
+  const productRow = inserted as Row;
+  const ctx = await buildProductContext([productRow], { profile });
+  return mapProduct(productRow, ctx);
 }
 
 export async function getPublicProducts(params: URLSearchParams) {
@@ -297,27 +321,83 @@ export async function getProductDetail(token: string) {
   };
 }
 
+const SUPPLIER_PAGE_DEFAULT = 25;
+const SUPPLIER_PAGE_MAX = 100;
+
 export async function getSupplierProducts(params: URLSearchParams) {
   const profile = await requireRole("SUPPLIER");
-  const { raw, ctx } = await fetchProductContext();
-  const own = raw.filter((row) => s(row.supplier_id) === s(profile.id)).map((row) => mapProduct(row, ctx));
-  const counts = { ALL: own.length, APPROVED: own.filter((product) => product.status === "APPROVED").length, PENDING: own.filter((product) => product.status === "PENDING").length, REJECTED: own.filter((product) => product.status === "REJECTED").length, DRAFT: own.filter((product) => product.status === "DRAFT").length };
+  const supplierId = s(profile.id);
+  const client = requireSupabase();
   const status = s(params.get("status")).toUpperCase();
-  const q = s(params.get("q")).toLowerCase();
-  let list = own;
-  if (status && status !== "ALL") list = list.filter((product) => product.status === status);
-  if (q) list = list.filter((product) => [product.name, product.summary, product.partNumber, product.manufacturer, product.category?.name].filter(Boolean).join(" ").toLowerCase().includes(q));
-  list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  return { products: list, counts };
+  const q = s(params.get("q"));
+  const page = Math.max(1, Math.round(n(params.get("page"), 1)));
+  const limit = Math.min(SUPPLIER_PAGE_MAX, Math.max(1, Math.round(n(params.get("limit"), SUPPLIER_PAGE_DEFAULT))));
+  const from = (page - 1) * limit;
+  const to = page * limit - 1;
+
+  const statsRes = await client.from("products").select("status").eq("supplier_id", supplierId);
+  if (statsRes.error) throw toApiError(statsRes.error);
+  const stats = (statsRes.data ?? []) as Row[];
+  const counts = { ALL: stats.length, APPROVED: 0, PENDING: 0, REJECTED: 0, DRAFT: 0 };
+  for (const row of stats) {
+    const key = s(row.status).toUpperCase() as keyof typeof counts;
+    if (key in counts && key !== "ALL") counts[key] += 1;
+  }
+
+  let query = client
+    .from("products")
+    .select("*", { count: "exact" })
+    .eq("supplier_id", supplierId);
+  if (status && status !== "ALL") query = query.eq("status", status);
+  if (q) {
+    const pattern = JSON.stringify(`%${q}%`);
+    const terms = [
+      `name.ilike.${pattern}`,
+      `summary.ilike.${pattern}`,
+      `part_number.ilike.${pattern}`,
+      `manufacturer.ilike.${pattern}`,
+      `part_type.ilike.${pattern}`,
+      `equipment_brand.ilike.${pattern}`,
+      `equipment_model.ilike.${pattern}`,
+    ];
+    const { rows: categoryRows } = await fetchCategories(false);
+    const categoryIds = categoryRows
+      .filter((row) => `${s(row.name)} ${s(row.slug)}`.toLowerCase().includes(q.toLowerCase()))
+      .map((row) => s(row.id))
+      .filter(Boolean);
+    if (categoryIds.length) terms.push(`category_id.in.(${categoryIds.join(",")})`);
+    query = query.or(terms.join(","));
+  }
+  const listRes = await query.order("updated_at", { ascending: false }).range(from, to);
+  if (listRes.error) throw toApiError(listRes.error);
+  const rows = (listRes.data ?? []) as Row[];
+  const ctx = await buildProductContext(rows, { profile });
+  const products = rows.map((row) => mapProduct(row, ctx));
+  const total = listRes.count ?? from + rows.length;
+  return {
+    products,
+    counts,
+    page,
+    limit,
+    total,
+    hasMore: from + rows.length < total,
+  };
 }
 
 export async function getSupplierProduct(productId: string) {
   const profile = await requireRole("SUPPLIER");
-  const { raw, ctx } = await fetchProductContext();
-  const row = raw.find((item) => s(item.id) === productId && s(item.supplier_id) === s(profile.id));
-  if (!row) throw new ApiError("Product not found.", 404);
-  const { rows } = await fetchCategories();
-  return { product: mapProduct(row, ctx), categories: rows.map((category) => mapCategory(category)) };
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from("products")
+    .select("*")
+    .eq("id", productId)
+    .eq("supplier_id", profile.id)
+    .maybeSingle();
+  if (error) throw toApiError(error);
+  if (!data) throw new ApiError("Product not found.", 404);
+  const { rows } = await fetchCategories(false);
+  const ctx = await buildProductContext([data as Row], { profile });
+  return { product: mapProduct(data as Row, ctx), categories: rows.map((category) => mapCategory(category)) };
 }
 
 export async function createSupplierProduct(value: unknown) {
@@ -368,15 +448,15 @@ export async function updateSupplierProduct(productId: string, value: unknown) {
   if (files.length || data.existingImages !== undefined || data.imageUrls !== undefined || data.images !== undefined) {
     await attachProductMedia(productId, data, files);
   }
-  return { status: "ok", product: await mappedProduct(productId) };
+  return { status: "ok", product: await mappedSupplierProduct(productId, profile) };
 }
 
 export async function submitSupplierProduct(productId: string) {
   const client = requireSupabase();
-  await requireRole("SUPPLIER");
+  const profile = await requireRole("SUPPLIER");
   const { error } = await client.rpc("supplier_submit_product", { p_product_id: productId });
   if (error) throw toApiError(error);
-  return { status: "ok", product: await mappedProduct(productId) };
+  return { status: "ok", product: await mappedSupplierProduct(productId, profile) };
 }
 
 export async function deleteSupplierProduct(productId: string) {

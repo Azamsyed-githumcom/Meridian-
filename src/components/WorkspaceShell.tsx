@@ -5,7 +5,6 @@ import { WorkspaceNav, type NavItem } from "./WorkspaceNav.js";
 import { ArrowUpRight, CloseIcon } from "./Icons.js";
 import { BrandLogo } from "./BrandLogo.js";
 import { initials } from "@/utils/utils.js";
-import { api } from "@/utils/api.js";
 
 export function WorkspaceShell({
   tone,
@@ -24,7 +23,7 @@ export function WorkspaceShell({
   const workspaceLabel = tone === "admin" ? "Parts administration" : isBuyer ? "Buyer workspace" : "Supplier workspace";
   const workspaceTopLabel = tone === "admin" ? "Operations workspace" : isBuyer ? "Buyer workspace" : "Supplier workspace";
   const railAriaLabel = tone === "admin" ? "Admin navigation" : isBuyer ? "Buyer navigation" : "Supplier navigation";
-  const { user, refresh } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [railOpen, setRailOpen] = useState(false);
@@ -34,9 +33,11 @@ export function WorkspaceShell({
   }, [location.pathname]);
 
   const handleLogout = async () => {
-    await api.post("/auth/logout");
-    await refresh();
-    navigate("/");
+    try {
+      await logout();
+    } finally {
+      navigate("/");
+    }
   };
 
   return (

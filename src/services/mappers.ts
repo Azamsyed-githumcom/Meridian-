@@ -99,6 +99,7 @@ export function mapCategories(rows: Row[], counts?: Record<string, number>): Map
       description: s(row.description),
       imageUrl: s(row.image) || s(row.image_url),
       position: n(row.position),
+      isActive: row.is_active !== false,
       subcategories: json<string[]>(row.subcategories, []),
       _count: { products: counts?.[s(row.id)] ?? 0 },
     };

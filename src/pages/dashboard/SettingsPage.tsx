@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
 import { useAuth } from "@/hooks/auth.js";
+import { useSupplierSettings } from "@/hooks/queries.js";
 import { DashboardSkeleton, ErrorBanner, PageHeader, Toast } from "@/components/dashboard/DashboardUI.js";
 import { CheckCircleIcon, MailIcon, SettingsIcon } from "@/components/Icons.js";
 import type { SupplierSettings } from "@/utils/types.js";
@@ -17,9 +19,10 @@ const TOGGLES: { key: keyof SupplierSettings; label: string; description: string
 
 export function SettingsPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierSettings();
   const [settings, setSettings] = useState<SupplierSettings | null>(null);
   const [minOrder, setMinOrder] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
 
@@ -30,18 +33,11 @@ export function SettingsPage() {
   const [passwordErrors, setPasswordErrors] = useState<Record<string, string[]>>({});
   const [passwordMessage, setPasswordMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<{ settings: SupplierSettings }>("/dashboard/settings")
-      .then((res) => {
-        setSettings(res.settings);
-        setMinOrder(res.settings.minOrderValue ? String(res.settings.minOrderValue) : "");
-      })
-      .catch(() => setError("Couldn't load settings. Please try again."));
-  }, []);
-
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (!data?.settings) return;
+    setSettings(data.settings);
+    setMinOrder(data.settings.minOrderValue ? String(data.settings.minOrderValue) : "");
+  }, [data?.settings]);
 
   useEffect(() => {
     if (!toast) return;
@@ -64,6 +60,7 @@ export function SettingsPage() {
       };
       const res = await api.put<{ settings: SupplierSettings; message: string }>("/dashboard/settings", payload);
       setSettings(res.settings);
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "settings"] });
       setToast({ message: res.message || "Settings saved.", tone: "success" });
     } catch (err) {
       setToast({ message: err instanceof ApiError ? err.message : "Could not save settings.", tone: "error" });
@@ -103,7 +100,7 @@ export function SettingsPage() {
     }
   };
 
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) return <ErrorBanner message="Couldn't load settings. Please try again." onRetry={() => void refetch()} />;
   if (!settings) return <DashboardSkeleton rows={2} />;
 
   return (

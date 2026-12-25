@@ -3,10 +3,13 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/utils/api.js";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase.js";
+import { clearServiceCaches } from "@/services/context.js";
 
 export type CurrentUser = {
   id: string;
@@ -39,29 +42,57 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const lastUserId = useRef<string | null | undefined>(undefined);
 
-  const refresh = useCallback(async () => {
-    try {
-      const data = await api.get<{ user: CurrentUser | null }>("/auth/me");
-      setUser(data.user);
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
+  const applyUser = useCallback((next: CurrentUser | null) => {
+    const nextId = next?.id ?? null;
+    if (lastUserId.current !== undefined && lastUserId.current !== nextId) {
+      queryClient.clear();
+      clearServiceCaches();
     }
-  }, []);
+    lastUserId.current = nextId;
+    setUser(next);
+  }, [queryClient]);
+
+  const refresh = useCallback(() => {
+    if (inFlight.current) return inFlight.current;
+    const pending = (async () => {
+      try {
+        const data = await api.get<{ user: CurrentUser | null }>("/auth/me");
+        applyUser(data.user);
+      } catch {
+        applyUser(null);
+      } finally {
+        setLoading(false);
+      }
+    })().finally(() => {
+      if (inFlight.current === pending) inFlight.current = null;
+    });
+    inFlight.current = pending;
+    return pending;
+  }, [applyUser]);
 
   const logout = useCallback(async () => {
-    await api.post("/auth/logout");
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      void 0;
+    }
+    queryClient.clear();
+    clearServiceCaches();
+    lastUserId.current = null;
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     void refresh();
     if (!isSupabaseConfigured) return;
-    const { data } = supabase.auth.onAuthStateChange(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
       void refresh();
     });
     return () => data.subscription.unsubscribe();

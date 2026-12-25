@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "@/utils/api.js";
 import { useAuth } from "@/hooks/auth.js";
+import { useBuyerOverview } from "@/hooks/queries.js";
 import { useCart } from "@/hooks/cart.js";
 import {
   ArrowRight,
@@ -24,7 +24,7 @@ import {
   parseJson,
   timeAgo,
 } from "@/utils/utils.js";
-import type { BuyerOverview, Product } from "@/utils/types.js";
+import type { Product } from "@/utils/types.js";
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
@@ -49,28 +49,10 @@ const profileCompletion = (user: {
 export function AccountPage() {
   const { user } = useAuth();
   const { items, count, has, add } = useCart();
-  const [data, setData] = useState<BuyerOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    api
-      .get<BuyerOverview>("/buyer/overview")
-      .then((next) => {
-        if (alive) setData(next);
-      })
-      .catch((err) => {
-        console.error(err);
-        if (alive) {
-          setError(err instanceof Error ? err.message : "We could not load your dashboard overview. Please try again.");
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, [reloadKey]);
+  const { data, error, refetch } = useBuyerOverview();
+  const errorMessage = error
+    ? error instanceof Error ? error.message : "We could not load your dashboard overview. Please try again."
+    : null;
 
   if (!user) return null;
 
@@ -132,13 +114,13 @@ export function AccountPage() {
         </aside>
       </header>
 
-      {error ? (
+      {errorMessage ? (
         <div className="bd-alert bd-alert--error" role="alert">
-          <span>{error}</span>{" "}
+          <span>{errorMessage}</span>{" "}
           <button
             type="button"
             className="bd-btn bd-btn--outline bd-btn--sm"
-            onClick={() => setReloadKey((k) => k + 1)}
+            onClick={() => void refetch()}
           >
             Try again
           </button>

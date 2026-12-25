@@ -1,8 +1,9 @@
-import { Suspense, useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Suspense } from "react";
+import { Outlet } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo.js";
 import { WorkspaceShell } from "@/components/WorkspaceShell.js";
 import { useAuth } from "@/hooks/auth.js";
+import { useSupplierNavCounts } from "@/hooks/queries.js";
 import type { NavItem } from "@/components/WorkspaceNav.js";
 import {
   AlertTriangleIcon,
@@ -17,8 +18,6 @@ import {
   StoreIcon,
   WalletIcon,
 } from "@/components/Icons.js";
-import { api } from "@/utils/api.js";
-
 type NavCounts = {
   pendingProducts?: number;
   rejectedProducts?: number;
@@ -65,34 +64,15 @@ function buildNavItems(counts: NavCounts): NavItem[] {
 
 export function DashboardLayout() {
   const { user } = useAuth();
-  const { pathname } = useLocation();
-  const [counts, setCounts] = useState<NavCounts>({});
+  const { data } = useSupplierNavCounts();
   const companyName = user?.supplierProfile?.companyName ?? user?.company ?? user?.name ?? "Supplier";
-
-  useEffect(() => {
-    let alive = true;
-    const refresh = () => {
-      api
-        .get<NavCounts>("/dashboard/nav")
-        .then((next) => {
-          if (alive) setCounts(next);
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    window.addEventListener("sd:nav-refresh", refresh);
-    return () => {
-      alive = false;
-      window.removeEventListener("sd:nav-refresh", refresh);
-    };
-  }, [pathname]);
 
   return (
     <WorkspaceShell
       tone="supplier"
       workspaceName={companyName}
       workspaceNote={user?.email ?? ""}
-      items={buildNavItems(counts)}
+      items={buildNavItems(data ?? {})}
     >
       <Suspense
         fallback={

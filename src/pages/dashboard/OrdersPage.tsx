@@ -1,17 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { ApiError } from "@/utils/api.js";
+import { useSupplierOrdersInfinite } from "@/hooks/queries.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { DashboardSkeleton, EmptyState, ErrorBanner, PageHeader } from "@/components/dashboard/DashboardUI.js";
 import { ArrowUpRight, OrdersIcon, SearchIcon, WalletIcon } from "@/components/Icons.js";
 import { formatDate, formatPrice } from "@/utils/utils.js";
-import type { SupplierOrder } from "@/utils/types.js";
-
-type OrdersResponse = {
-  orders: SupplierOrder[];
-  counts: Record<string, number>;
-  summary: { total: number; revenue: number; open: number };
-};
 
 const TABS = [
   { value: "ALL", label: "All orders" },
@@ -28,32 +22,26 @@ export function OrdersPage() {
   const status = searchParams.get("status") ?? "ALL";
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [debounced, setDebounced] = useState(query);
-  const [data, setData] = useState<OrdersResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reqId = useRef(0);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
 
-  const load = useCallback(() => {
-    setError(null);
-    const current = ++reqId.current;
-    const params = new URLSearchParams();
-    params.set("status", status);
-    if (debounced) params.set("q", debounced);
-    api
-      .get<OrdersResponse>(`/dashboard/orders?${params.toString()}`)
-      .then((res) => {
-        if (current === reqId.current) setData(res);
-      })
-      .catch(() => {
-        if (current === reqId.current) setError("Couldn't load orders. Please try again.");
-      });
-  }, [status, debounced]);
-
-  useEffect(load, [load]);
+  const {
+    data,
+    error,
+    isError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useSupplierOrdersInfinite({ status, q: debounced || undefined });
+  const firstPage = data?.pages[0];
+  const orders = data?.pages.flatMap((page) => page.orders) ?? [];
+  const errorMessage = isError
+    ? error instanceof ApiError ? error.message : "Couldn't load orders. Please try again."
+    : null;
 
   const setTab = (value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -69,19 +57,19 @@ export function OrdersPage() {
         subtitle="Track, fulfil, and update every purchase order from your buyers."
       />
 
-      {data && (
+      {firstPage && (
         <div className="sd-stat-strip">
           <div className="sd-stat">
             <span className="sd-stat-icon"><OrdersIcon className="sd-icon" /></span>
-            <div><small>Total orders</small><strong>{data.summary.total}</strong></div>
+            <div><small>Total orders</small><strong>{firstPage.summary.total}</strong></div>
           </div>
           <div className="sd-stat">
             <span className="sd-stat-icon sd-stat-green"><WalletIcon className="sd-icon" /></span>
-            <div><small>Order value</small><strong>{formatPrice(data.summary.revenue)}</strong></div>
+            <div><small>Order value</small><strong>{formatPrice(firstPage.summary.revenue)}</strong></div>
           </div>
           <div className="sd-stat">
             <span className="sd-stat-icon sd-stat-gold"><OrdersIcon className="sd-icon" /></span>
-            <div><small>Open orders</small><strong>{data.summary.open}</strong></div>
+            <div><small>Open orders</small><strong>{firstPage.summary.open}</strong></div>
           </div>
         </div>
       )}
@@ -96,7 +84,7 @@ export function OrdersPage() {
               onClick={() => setTab(tab.value)}
             >
               {tab.label}
-              {data && <span className="sd-tab-count">{data.counts[tab.value] ?? 0}</span>}
+              {firstPage && <span className="sd-tab-count">{firstPage.counts[tab.value] ?? 0}</span>}
             </button>
           ))}
         </div>
@@ -112,11 +100,12 @@ export function OrdersPage() {
         </div>
       </div>
 
-      {error ? (
-        <ErrorBanner message={error} onRetry={load} />
+      {errorMessage ? (
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
       ) : !data ? (
         <DashboardSkeleton rows={3} />
-      ) : data.orders.length ? (
+      ) : orders.length ? (
+        <>
         <div className="sd-card sd-table-card">
           <div className="sd-table-wrap">
             <table className="sd-table sd-table-orders">
@@ -134,7 +123,7 @@ export function OrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.orders.map((order) => (
+                {orders.map((order) => (
                   <tr key={order.id}>
                     <td>
                       <Link to={`/dashboard/orders/${order.id}`} className="sd-order-link">{order.orderNumber}</Link>
@@ -167,6 +156,20 @@ export function OrdersPage() {
             </table>
           </div>
         </div>
+        {hasNextPage && (
+          <div className="sd-load-more">
+            <button
+              type="button"
+              className="sd-btn sd-btn-ghost"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              aria-busy={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? "Loading more orders…" : "Load more orders"}
+            </button>
+          </div>
+        )}
+        </>
       ) : (
         <div className="sd-card">
           <EmptyState

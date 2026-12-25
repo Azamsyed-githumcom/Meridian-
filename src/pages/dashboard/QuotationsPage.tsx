@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierQuotationsInfinite } from "@/hooks/queries.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { DashboardSkeleton, EmptyState, ErrorBanner, Modal, PageHeader, Toast } from "@/components/dashboard/DashboardUI.js";
 import { ArrowUpRight, CheckCircleIcon, ChevronDown, ClockIcon, PackageIcon, QuoteIcon, SendIcon, XCircleIcon } from "@/components/Icons.js";
 import { formatDate, formatDateTime, formatPrice } from "@/utils/utils.js";
 import type { SupplierQuotation } from "@/utils/types.js";
-
-type QuotationsResponse = { quotations: SupplierQuotation[]; counts: Record<string, number> };
 
 const TABS = [
   { value: "ALL", label: "All RFQs" },
@@ -33,9 +34,9 @@ const EMPTY_FORM: ResponseForm = {
 };
 
 export function QuotationsPage() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState("ALL");
-  const [data, setData] = useState<QuotationsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<SupplierQuotation | null>(null);
   const [form, setForm] = useState<ResponseForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
@@ -53,16 +54,20 @@ export function QuotationsPage() {
     });
   };
 
-  const load = useCallback(() => {
-    setError(null);
-    const qs = status !== "ALL" ? `?status=${status}` : "";
-    api
-      .get<QuotationsResponse>(`/dashboard/quotations${qs}`)
-      .then(setData)
-      .catch(() => setError("Couldn't load quotations. Please try again."));
-  }, [status]);
-
-  useEffect(load, [load]);
+  const {
+    data,
+    error,
+    isError,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useSupplierQuotationsInfinite({ status });
+  const firstPage = data?.pages[0];
+  const visible = useMemo(() => data?.pages.flatMap((page) => page.quotations) ?? [], [data]);
+  const errorMessage = isError
+    ? error instanceof ApiError ? error.message : "Couldn't load quotations. Please try again."
+    : null;
 
   useEffect(() => {
     if (!toast) return;
@@ -92,13 +97,9 @@ export function QuotationsPage() {
         `/dashboard/quotations/${active.id}/respond`,
         form,
       );
-      setData((curr) =>
-        curr ? { ...curr, quotations: curr.quotations.map((q) => (q.id === res.quotation.id ? res.quotation : q)) } : curr,
-      );
       setActive(null);
       setToast({ message: res.message || "Quotation response sent.", tone: "success" });
-      window.dispatchEvent(new Event("sd:nav-refresh"));
-      load();
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.errors ?? {});
@@ -118,12 +119,9 @@ export function QuotationsPage() {
         `/dashboard/quotations/${quotation.id}/status`,
         { status: next },
       );
-      setData((curr) =>
-        curr ? { ...curr, quotations: curr.quotations.map((q) => (q.id === res.quotation.id ? res.quotation : q)) } : curr,
-      );
       if (active?.id === quotation.id) setActive(res.quotation);
       setToast({ message: `Quotation marked ${next.toLowerCase()}.`, tone: "success" });
-      load();
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
     } catch (err) {
       setToast({ message: err instanceof ApiError ? err.message : "Could not update quotation status.", tone: "error" });
     } finally {
@@ -131,8 +129,7 @@ export function QuotationsPage() {
     }
   };
 
-  const visible = useMemo(() => data?.quotations ?? [], [data]);
-  const newCount = data?.counts.NEW ?? 0;
+  const newCount = firstPage?.counts.NEW ?? 0;
 
   return (
     <div className="sd-page">
@@ -153,17 +150,18 @@ export function QuotationsPage() {
           {TABS.map((tab) => (
             <button key={tab.value} type="button" className={status === tab.value ? "active" : ""} onClick={() => setStatus(tab.value)}>
               {tab.label}
-              {data && <span className="sd-tab-count">{data.counts[tab.value] ?? 0}</span>}
+              {firstPage && <span className="sd-tab-count">{firstPage.counts[tab.value] ?? 0}</span>}
             </button>
           ))}
         </div>
       </div>
 
-      {error ? (
-        <ErrorBanner message={error} onRetry={load} />
+      {errorMessage ? (
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
       ) : !data ? (
         <DashboardSkeleton rows={3} />
       ) : visible.length ? (
+        <>
         <div className="sd-rfq-list">
           {visible.map((q) => {
             const detailsOpen = expanded.has(q.id);
@@ -282,6 +280,20 @@ export function QuotationsPage() {
             );
           })}
         </div>
+        {hasNextPage && (
+          <div className="sd-load-more">
+            <button
+              type="button"
+              className="sd-btn sd-btn-ghost"
+              onClick={() => void fetchNextPage()}
+              disabled={isFetchingNextPage}
+              aria-busy={isFetchingNextPage}
+            >
+              {isFetchingNextPage ? "Loading more quotations…" : "Load more quotations"}
+            </button>
+          </div>
+        )}
+        </>
       ) : (
         <div className="sd-card">
           <EmptyState

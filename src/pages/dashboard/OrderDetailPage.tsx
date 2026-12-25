@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierOrder } from "@/hooks/queries.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { ErrorBanner, PageHeader, Toast } from "@/components/dashboard/DashboardUI.js";
 import { ArrowLeft, OrdersIcon, PackageIcon, TruckIcon } from "@/components/Icons.js";
@@ -18,9 +21,12 @@ const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const [order, setOrder] = useState<SupplierOrder | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierOrder(id);
+  const order = data?.order ?? null;
+  const notFound = error instanceof ApiError && error.status === 404;
+  const errorMessage = error && !notFound ? "Couldn't load this order. Please try again." : null;
   const [nextStatus, setNextStatus] = useState<OrderStatus | "">("");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [carrier, setCarrier] = useState("");
@@ -28,25 +34,12 @@ export function OrderDetailPage() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
 
-  const load = useCallback(() => {
-    if (!id) return;
-    setError(null);
-    api
-      .get<{ order: SupplierOrder }>(`/dashboard/orders/${id}`)
-      .then((res) => {
-        setOrder(res.order);
-        setTrackingNumber(res.order.trackingNumber ?? "");
-        setCarrier(res.order.carrier ?? "");
-        const options = NEXT_STATUS[res.order.status];
-        setNextStatus(options[0] ?? "");
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 404) setNotFound(true);
-        else setError("Couldn't load this order. Please try again.");
-      });
-  }, [id]);
-
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (!order) return;
+    setTrackingNumber(order.trackingNumber ?? "");
+    setCarrier(order.carrier ?? "");
+    setNextStatus(NEXT_STATUS[order.status][0] ?? "");
+  }, [order?.id, order?.status]);
 
   useEffect(() => {
     if (!toast) return;
@@ -65,13 +58,9 @@ export function OrderDetailPage() {
         trackingNumber: trackingNumber.trim() || undefined,
         carrier: carrier.trim() || undefined,
       });
-      setOrder(res.order);
       setNote("");
-      setTrackingNumber(res.order.trackingNumber ?? "");
-      setCarrier(res.order.carrier ?? "");
-      setNextStatus(NEXT_STATUS[res.order.status][0] ?? "");
       setToast({ message: res.message || "Order status updated.", tone: "success" });
-      window.dispatchEvent(new Event("sd:nav-refresh"));
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
     } catch (err) {
       setToast({ message: err instanceof ApiError ? err.message : "Could not update order status.", tone: "error" });
     } finally {
@@ -95,7 +84,7 @@ export function OrderDetailPage() {
       </div>
     );
   }
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (errorMessage) return <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />;
   if (!order) {
     return (
       <div className="sd-page">

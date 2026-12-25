@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/utils/api.js";
 import { useAuth } from "@/hooks/auth.js";
+import { useSupplierOverview } from "@/hooks/queries.js";
 import { DashboardSkeleton, ErrorBanner, EmptyState } from "@/components/dashboard/DashboardUI.js";
 import { AreaChart, DonutChart } from "@/components/dashboard/Charts.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { formatDate, formatPrice, timeAgo } from "@/utils/utils.js";
-import type { SupplierOverview } from "@/utils/types.js";
 import {
   ArrowUpRight,
   BellIcon,
@@ -33,19 +34,10 @@ const ACTIVITY_ICON: Record<string, typeof OrdersIcon> = {
 export function DashboardOverviewPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [data, setData] = useState<SupplierOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierOverview();
   const [tab, setTab] = useState<"activity" | "notifications">("activity");
-
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<SupplierOverview>("/dashboard/overview")
-      .then(setData)
-      .catch(() => setError("We couldn't load your dashboard. Please try again."));
-  }, []);
-
-  useEffect(load, [load]);
+  const errorMessage = error ? "We couldn't load your dashboard. Please try again." : null;
 
   const unread = useMemo(
     () => (data ? data.notifications.filter((n) => !n.read).length : 0),
@@ -55,9 +47,7 @@ export function DashboardOverviewPage() {
   const markRead = async (id: string, href?: string | null) => {
     try {
       await api.patch(`/dashboard/notifications/${id}/read`);
-      setData((curr) =>
-        curr ? { ...curr, notifications: curr.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) } : curr,
-      );
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "overview"] });
       if (href) navigate(href);
     } catch {
       /* ignore */
@@ -67,15 +57,13 @@ export function DashboardOverviewPage() {
   const markAllRead = async () => {
     try {
       await api.post("/dashboard/notifications/read-all");
-      setData((curr) =>
-        curr ? { ...curr, notifications: curr.notifications.map((n) => ({ ...n, read: true })) } : curr,
-      );
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "overview"] });
     } catch {
       /* ignore */
     }
   };
 
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (errorMessage) return <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />;
   if (!data) return <DashboardSkeleton rows={3} />;
 
   const { metrics } = data;

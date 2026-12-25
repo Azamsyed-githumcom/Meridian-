@@ -1,6 +1,6 @@
 import { requireSupabase } from "@/lib/supabase.js";
 import { requireRole } from "@/services/auth.service.js";
-import { fetchCategories, fetchRows } from "@/services/context.js";
+import { clearServiceCaches, fetchCategories, fetchRows } from "@/services/context.js";
 import { ApiError, toApiError, validationError } from "@/services/errors.js";
 import { mapCategory, n, s, type Row } from "@/services/mappers.js";
 import type { Category } from "@/utils/types.js";
@@ -99,6 +99,7 @@ export async function createAdminCategory(data: Payload) {
     .select("*")
     .single();
   if (error) throw toApiError(error);
+  clearServiceCaches();
   return { status: "ok", message: "Category created.", category: mapCategory(row as Row, 0) };
 }
 
@@ -142,6 +143,7 @@ export async function updateAdminCategory(categoryId: string, data: Payload) {
 
   const { data: updated, error } = await client.from("categories").update(patch).eq("id", categoryId).select("*").single();
   if (error) throw toApiError(error);
+  clearServiceCaches();
   return { status: "ok", message: "Category updated.", category: await mappedCategory(s((updated as Row).id)) };
 }
 
@@ -161,5 +163,6 @@ export async function deleteAdminCategory(categoryId: string) {
   }
   const { error } = await client.from("categories").delete().eq("id", categoryId);
   if (error) throw toApiError(error);
+  clearServiceCaches();
   return { status: "ok", message: "Category deleted." };
 }

@@ -1,27 +1,31 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierInquiries } from "@/hooks/queries.js";
+import { ErrorBanner } from "@/components/dashboard/DashboardUI.js";
 import { ArrowUpRight } from "../../components/Icons.js";
 import { formatDate, initials, inquiryStatusLabel } from "@/utils/utils.js";
 import type { Inquiry } from "@/utils/types.js";
 
 export function DashboardInquiriesPage() {
-  const [inquiries, setInquiries] = useState<Inquiry[] | null>(null);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierInquiries();
+  const inquiries = data?.inquiries ?? null;
+  const errorMessage = error ? "Couldn't load buyer inquiries. Please try again." : null;
   const [updating, setUpdating] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.get<{ inquiries: Inquiry[] }>("/inquiries/supplier")
-      .then((d) => setInquiries(d.inquiries))
-      .catch(console.error);
-  }, []);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleStatus = async (inquiry: Inquiry, status: "REPLIED" | "CLOSED") => {
     setUpdating(inquiry.id);
+    setActionError(null);
     try {
       await api.patch(`/inquiries/${inquiry.id}/status`, { status });
-      setInquiries((curr) => curr?.map((i) => i.id === inquiry.id ? { ...i, status } : i) ?? null);
-    } catch {
-      // silent
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "inquiries"] });
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not update this inquiry. Please try again.");
     } finally {
       setUpdating(null);
     }
@@ -37,7 +41,11 @@ export function DashboardInquiriesPage() {
         </div>
       </header>
 
-      {!inquiries ? (
+      {actionError && <ErrorBanner message={actionError} />}
+
+      {errorMessage ? (
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
+      ) : !inquiries ? (
         <div className="route-loading" style={{ minHeight: "auto", padding: "20px 0" }}>
           <div className="loading-line medium" />
         </div>

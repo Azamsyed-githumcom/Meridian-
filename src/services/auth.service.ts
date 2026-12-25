@@ -1,5 +1,6 @@
 import { supabase, requireSupabase } from "@/lib/supabase.js";
 import { ApiError, toApiError, validationError } from "@/services/errors.js";
+import { clearServiceCaches } from "@/services/context.js";
 import { b, mapSupplierProfile, mapUser, s, type Row } from "@/services/mappers.js";
 import type { User } from "@/utils/types.js";
 
@@ -89,27 +90,28 @@ export async function login(input: Record<string, unknown>) {
 
   const profile = await currentProfile();
   if (!profile) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("Your account profile could not be found.", 404);
   }
   if (!b(profile.active, true)) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("This account is inactive.", 403);
   }
   const actualRole = s(profile.role).toUpperCase();
   if (actualRole === "ADMIN") {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("Administrator accounts must sign in at /admin-login.", 403);
   }
   if (role === "SUPPLIER" && actualRole !== "SUPPLIER") {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("This account is not a supplier account.", 403);
   }
   if (role === "BUYER" && actualRole === "SUPPLIER") {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("This account is a supplier account. Sign in as supplier.", 403);
   }
   const supplier = actualRole === "SUPPLIER" ? await fetchSupplier(profile.id) : null;
+  clearServiceCaches();
   return { status: "ok", redirect: redirectFor(actualRole), user: toCurrentUser(profile, supplier) };
 }
 
@@ -128,18 +130,19 @@ export async function adminLogin(input: Record<string, unknown>) {
 
   const profile = await currentProfile();
   if (!profile) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("Your account profile could not be found.", 404);
   }
   if (!b(profile.active, true)) {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("This account is inactive.", 403);
   }
   if (s(profile.role).toUpperCase() !== "ADMIN") {
-    await client.auth.signOut();
+    await client.auth.signOut({ scope: "local" });
     throw new ApiError("Administrator access required.", 403);
   }
 
+  clearServiceCaches();
   return { status: "ok", redirect: "/admin", user: toCurrentUser(profile, null) };
 }
 
@@ -180,6 +183,7 @@ export async function register(input: Record<string, unknown>) {
 
   const profile = await currentProfile();
   const supplier = profile && role === "SUPPLIER" ? await fetchSupplier(profile.id) : null;
+  clearServiceCaches();
   return {
     status: "ok",
     redirect: redirectFor(role),
@@ -189,7 +193,8 @@ export async function register(input: Record<string, unknown>) {
 
 export async function logout() {
   const client = requireSupabase();
-  await client.auth.signOut();
+  await client.auth.signOut({ scope: "local" });
+  clearServiceCaches();
   return { status: "ok" };
 }
 
@@ -251,6 +256,7 @@ export async function updateProfile(input: Record<string, unknown>) {
     if (supplierError) throw toApiError(supplierError);
   }
   const supplier = role === "SUPPLIER" ? await fetchSupplier(profile.id) : null;
+  clearServiceCaches();
   return { status: "ok", message: "Profile updated.", user: toCurrentUser((data as Row) ?? profile, supplier) };
 }
 
@@ -309,6 +315,7 @@ export async function updateSupplierProfile(input: Record<string, unknown>) {
     phone: s(input.phone) || null,
     updated_at: new Date().toISOString(),
   }).eq("id", profile.id);
+  clearServiceCaches();
   return {
     status: "ok",
     message: "Store profile saved.",

@@ -1,22 +1,26 @@
 import { requireSupabase } from "@/lib/supabase.js";
 import { currentProfile, requireRole } from "@/services/auth.service.js";
 import {
-  fetchOrderContext,
-  fetchProductContext,
+  buildOrderContext,
+  buildProductContext,
+  buildQuotationContext,
   fetchProductImagesMap,
   fetchPublicSuppliersMap,
-  fetchQuotationContext,
-  fetchRows,
+  fetchRowsIn,
+  directoryProfiles,
 } from "@/services/context.js";
 import { ApiError, toApiError, validationError } from "@/services/errors.js";
 import {
   b,
   buyerOrderView,
   buyerQuotationView,
+  mapLeadStatus,
   mapInquiry,
   mapOrder,
+  mapPricing,
   mapProduct,
   mapQuotation,
+  mapQuotationStatus,
   n,
   s,
   type Row,
@@ -32,10 +36,11 @@ function belongsToBuyer(row: Row, profile: Row, emailKey: string): boolean {
   return Boolean(myEmail && rowEmail && rowEmail === myEmail);
 }
 
-function isQuoteReady(quote: BuyerQuotation): boolean {
-  return quote.status === "RESPONDED"
-    && Boolean(quote.pricing && !quote.pricing.isDraft)
-    && quote.leadStatus !== "CLOSED";
+function isQuotationRowReady(row: Row): boolean {
+  if (mapQuotationStatus(row.status) !== "RESPONDED") return false;
+  if (mapLeadStatus(row) === "CLOSED") return false;
+  const pricing = mapPricing(row.pricing);
+  return Boolean(pricing && !pricing.isDraft);
 }
 
 function normalizeQuotationItems(rawItems: unknown): Record<string, unknown>[] {
@@ -61,6 +66,82 @@ function normalizeQuotationItems(rawItems: unknown): Record<string, unknown>[] {
       notes: s(item.notes || item.note) || null,
     };
   });
+}
+
+async function fetchBuyerRows(
+  table: string,
+  select: string,
+  profile: Row,
+  emailKey: string,
+): Promise<Row[]> {
+  const client = requireSupabase();
+  const [owned, legacy] = await Promise.all([
+    client.from(table).select(select).eq("buyer_id", s(profile.id)),
+    client.from(table).select(select).is("buyer_id", null),
+  ]);
+  if (owned.error) throw toApiError(owned.error);
+  if (legacy.error) throw toApiError(legacy.error);
+  const rows = [...((owned.data ?? []) as Row[]), ...((legacy.data ?? []) as Row[])];
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const id = s(row.id);
+    if (seen.has(id) || !belongsToBuyer(row, profile, emailKey)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+async function fetchBuyerQuoteSummaryRows(profile: Row): Promise<Row[]> {
+  return fetchBuyerRows(
+    "quotations",
+    "id,inquiry_id,reference,status,admin_decision,quoted_price,lead_time,rejection_reason,responded_at,buyer_id,buyer_email",
+    profile,
+    "buyer_email",
+  );
+}
+
+async function mapBuyerInquiries(
+  profile: Row,
+  inquiryRows: Row[],
+  quotationRows?: Row[],
+): Promise<Inquiry[]> {
+  if (!inquiryRows.length) return [];
+  const productIds = inquiryRows.map((row) => s(row.product_id));
+  const [products, productImages, publicSuppliers, quotes] = await Promise.all([
+    fetchRowsIn("products", "id,name,slug,part_number", "id", productIds),
+    fetchProductImagesMap(productIds),
+    fetchPublicSuppliersMap(),
+    quotationRows ? Promise.resolve(quotationRows) : fetchBuyerQuoteSummaryRows(profile),
+  ]);
+  const productMap = new Map(products.map((row) => [s(row.id), row]));
+  const profiles = directoryProfiles(publicSuppliers, profile);
+  return inquiryRows
+    .map((row) =>
+      mapInquiry(row, {
+        products: productMap,
+        productImages,
+        profiles,
+        suppliers: publicSuppliers,
+        quotations: quotes,
+      }),
+    )
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+async function mapBuyerQuotations(profile: Row, quotationRows: Row[]): Promise<BuyerQuotation[]> {
+  if (!quotationRows.length) return [];
+  const ctx = await buildQuotationContext(quotationRows, { profile });
+  return quotationRows
+    .map((row) => buyerQuotationView(mapQuotation(row, ctx), ctx))
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+async function mapBuyerOrders(profile: Row, orderRows: Row[]): Promise<BuyerOrder[]> {
+  if (!orderRows.length) return [];
+  const ctx = await buildOrderContext(orderRows, { profile });
+  return orderRows
+    .map((row) => buyerOrderView(mapOrder(row, ctx), ctx))
+    .sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
 }
 
 export async function createQuotationRequest(input: Record<string, unknown>) {
@@ -132,97 +213,57 @@ export async function createQuotationRequest(input: Record<string, unknown>) {
   };
 }
 
-async function fetchBuyerScopedInquiries(profile: Row): Promise<Inquiry[]> {
-  const [inquiryRows, quotationRows, products, productImages, publicSuppliers] = await Promise.all([
-    fetchRows("inquiries", "*", "created_at", false),
-    fetchRows("quotations", "id,inquiry_id,reference,status,admin_decision,quoted_price,lead_time,rejection_reason,responded_at", "created_at", false),
-    fetchRows("products", "id,name,slug,part_number"),
-    fetchProductImagesMap(),
-    fetchPublicSuppliersMap(),
-  ]);
-
-  const myInquiries = inquiryRows.filter((row) => belongsToBuyer(row, profile, "email"));
-  const productMap = new Map(products.map((row) => [s(row.id), row]));
-  const profileMap = new Map<string, Row>([[s(profile.id), profile]]);
-  for (const [userId, supplier] of publicSuppliers) {
-    if (!profileMap.has(userId)) {
-      profileMap.set(userId, {
-        id: userId,
-        name: s(supplier.profile_name) || s(supplier.contact_name) || s(supplier.company_name),
-        company: s(supplier.profile_company) || s(supplier.company_name),
-        city: s(supplier.profile_city) || s(supplier.city),
-        country: s(supplier.profile_country) || s(supplier.country),
-        role: "SUPPLIER",
-        active: true,
-        email: "",
-      });
-    }
-  }
-
-  return myInquiries
-    .map((row) =>
-      mapInquiry(row, {
-        products: productMap,
-        productImages,
-        profiles: profileMap,
-        suppliers: publicSuppliers,
-        quotations: quotationRows,
-      }),
-    )
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-
-async function fetchBuyerScopedQuotations(profile: Row): Promise<BuyerQuotation[]> {
-  const { ctx, quotationRows } = await fetchQuotationContext();
-  return quotationRows
-    .filter((row) => belongsToBuyer(row, profile, "buyer_email"))
-    .map((row) => buyerQuotationView(mapQuotation(row, ctx), ctx))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-
-async function fetchBuyerScopedOrders(profile: Row): Promise<BuyerOrder[]> {
-  const { ctx, orderRows } = await fetchOrderContext();
-  return orderRows
-    .filter((row) => belongsToBuyer(row, profile, "buyer_email"))
-    .map((row) => buyerOrderView(mapOrder(row, ctx), ctx))
-    .sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
-}
-
 export async function getBuyerNavCounts(): Promise<BuyerNavCounts> {
   const profile = await requireRole("BUYER");
   const [inquiries, quotations, orders] = await Promise.all([
-    fetchBuyerScopedInquiries(profile),
-    fetchBuyerScopedQuotations(profile),
-    fetchBuyerScopedOrders(profile),
+    fetchBuyerRows("inquiries", "id,status,buyer_id,email", profile, "email"),
+    fetchBuyerRows("quotations", "id,status,lead_status,pricing,buyer_id,buyer_email", profile, "buyer_email"),
+    fetchBuyerRows("orders", "id,status,buyer_id,buyer_email", profile, "buyer_email"),
   ]);
   return {
-    openInquiries: inquiries.filter((inquiry) => inquiry.status === "NEW").length,
-    quotesReady: quotations.filter(isQuoteReady).length,
-    activeOrders: orders.filter((order) => !["DELIVERED", "CANCELLED"].includes(order.status)).length,
+    openInquiries: inquiries.filter((row) => s(row.status, "NEW").toUpperCase() === "NEW").length,
+    quotesReady: quotations.filter(isQuotationRowReady).length,
+    activeOrders: orders.filter((row) => !["DELIVERED", "CANCELLED"].includes(s(row.status, "PENDING").toUpperCase())).length,
   };
 }
 
 export async function getBuyerOverview(): Promise<BuyerOverview> {
   const profile = await requireRole("BUYER");
-  const [inquiries, quotations, orders, productData] = await Promise.all([
-    fetchBuyerScopedInquiries(profile),
-    fetchBuyerScopedQuotations(profile),
-    fetchBuyerScopedOrders(profile),
-    fetchProductContext(),
+  const client = requireSupabase();
+  const [inquiryRows, quotationRows, orderRows, recommendedRes] = await Promise.all([
+    fetchBuyerRows("inquiries", "*", profile, "email"),
+    fetchBuyerRows("quotations", "*", profile, "buyer_email"),
+    fetchBuyerRows("orders", "*", profile, "buyer_email"),
+    client
+      .from("products")
+      .select("*")
+      .eq("status", "APPROVED")
+      .eq("is_published", true)
+      .order("featured", { ascending: false })
+      .order("views", { ascending: false })
+      .limit(4),
+  ]);
+  if (recommendedRes.error) throw toApiError(recommendedRes.error);
+  const recommendedRows = (recommendedRes.data ?? []) as Row[];
+
+  const [inquiries, quotations, orders, productCtx] = await Promise.all([
+    mapBuyerInquiries(profile, inquiryRows, quotationRows),
+    mapBuyerQuotations(profile, quotationRows),
+    mapBuyerOrders(profile, orderRows),
+    buildProductContext(recommendedRows, { profile }),
   ]);
 
   const activeOrders = orders.filter((order) => !["DELIVERED", "CANCELLED"].includes(order.status));
   const nonCancelledOrders = orders.filter((order) => order.status !== "CANCELLED");
-  const recommendedProducts = productData.raw
-    .filter((row) => s(row.status).toUpperCase() === "APPROVED" && b(row.is_published))
-    .map((row) => mapProduct(row, productData.ctx))
+  const recommendedProducts = recommendedRows
+    .map((row) => mapProduct(row, productCtx))
     .sort((a, b) => Number(b.featured) - Number(a.featured) || b.views - a.views)
     .slice(0, 4);
 
   return {
     metrics: {
       openInquiries: inquiries.filter((inquiry) => inquiry.status === "NEW").length,
-      respondedQuotes: quotations.filter(isQuoteReady).length,
+      respondedQuotes: quotationRows.filter(isQuotationRowReady).length,
       activeOrders: activeOrders.length,
       totalOrders: orders.length,
       totalSpend: Math.round(nonCancelledOrders.reduce((sum, order) => sum + order.total, 0) * 100) / 100,
@@ -237,13 +278,15 @@ export async function getBuyerOverview(): Promise<BuyerOverview> {
 
 export async function getBuyerInquiries() {
   const profile = await requireRole("BUYER");
-  const inquiries = await fetchBuyerScopedInquiries(profile);
+  const inquiryRows = await fetchBuyerRows("inquiries", "*", profile, "email");
+  const inquiries = await mapBuyerInquiries(profile, inquiryRows);
   return { inquiries };
 }
 
 export async function getBuyerQuotations() {
   const profile = await requireRole("BUYER");
-  const quotations = await fetchBuyerScopedQuotations(profile);
+  const rows = await fetchBuyerRows("quotations", "*", profile, "buyer_email");
+  const quotations = await mapBuyerQuotations(profile, rows);
   return { quotations };
 }
 
@@ -255,14 +298,16 @@ export async function updateBuyerQuotationStatus(quotationId: string, data: Reco
   }
 
   const client = requireSupabase();
+  const { data: quoteRow, error: checkError } = await client
+    .from("quotations")
+    .select("*")
+    .eq("id", quotationId)
+    .maybeSingle();
+  if (checkError) throw toApiError(checkError);
+  if (!quoteRow || !belongsToBuyer(quoteRow as Row, profile, "buyer_email")) {
+    throw new ApiError("Quotation not found.", 404);
+  }
   if (status === "ACCEPTED") {
-    const { data: quoteRow, error: checkError } = await client
-      .from("quotations")
-      .select("id,pricing")
-      .eq("id", quotationId)
-      .maybeSingle();
-    if (checkError) throw toApiError(checkError);
-    if (!quoteRow) throw new ApiError("Quotation not found.", 404);
     const pricing = (quoteRow as Row).pricing as Row | null;
     if (pricing && b(pricing.isDraft)) {
       throw new ApiError("This quotation is still being prepared and cannot be accepted yet.", 422);
@@ -275,9 +320,16 @@ export async function updateBuyerQuotationStatus(quotationId: string, data: Reco
   });
   if (error) throw toApiError(error);
 
-  const quotations = await fetchBuyerScopedQuotations(profile);
-  const quotation = quotations.find((item) => item.id === quotationId);
-  if (!quotation) throw new ApiError("Quotation not found.", 404);
+  const { data: refreshed, error: refreshError } = await client
+    .from("quotations")
+    .select("*")
+    .eq("id", quotationId)
+    .maybeSingle();
+  if (refreshError) throw toApiError(refreshError);
+  if (!refreshed) throw new ApiError("Quotation not found.", 404);
+  const row = refreshed as Row;
+  const ctx = await buildQuotationContext([row], { profile });
+  const quotation = buyerQuotationView(mapQuotation(row, ctx), ctx);
 
   const res = (result ?? {}) as Row;
   return {
@@ -291,6 +343,7 @@ export async function updateBuyerQuotationStatus(quotationId: string, data: Reco
 
 export async function getBuyerOrders() {
   const profile = await requireRole("BUYER");
-  const orders = await fetchBuyerScopedOrders(profile);
+  const rows = await fetchBuyerRows("orders", "*", profile, "buyer_email");
+  const orders = await mapBuyerOrders(profile, rows);
   return { orders };
 }

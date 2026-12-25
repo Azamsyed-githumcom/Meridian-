@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAuth } from "@/hooks/auth.js";
 import type { Product } from "@/utils/types.js";
 import type { CataloguePart } from "@/utils/catalogue.js";
 
@@ -42,7 +43,17 @@ function readStoredItems(): CartItem[] {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>(readStoredItems);
+  const previousUserId = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    const userId = user?.id ?? null;
+    if (previousUserId.current && previousUserId.current !== userId) {
+      setItems([]);
+    }
+    previousUserId.current = userId;
+  }, [user?.id]);
 
   useEffect(() => {
     localStorage.setItem(storageKey, JSON.stringify(items));

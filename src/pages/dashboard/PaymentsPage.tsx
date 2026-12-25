@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierPayments } from "@/hooks/queries.js";
 import { StatusBadge } from "@/components/StatusBadge.js";
 import { AreaChart } from "@/components/dashboard/Charts.js";
 import { DashboardSkeleton, EmptyState, ErrorBanner, Modal, PageHeader, Toast } from "@/components/dashboard/DashboardUI.js";
@@ -18,34 +21,17 @@ type PaymentSummary = {
   unpaid: number;
 };
 
-type PaymentsResponse = {
-  summary: PaymentSummary;
-  currency: string;
-  payouts: SupplierPayout[];
-  monthlyEarnings: { label: string; revenue: number; orders: number }[];
-  transactions: SupplierOrder[];
-};
-
 export function PaymentsPage() {
-  const [data, setData] = useState<PaymentsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierPayments();
   const [modalOpen, setModalOpen] = useState(false);
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("Bank transfer ···· 4821");
+  const [method, setMethod] = useState("Bank transfer Â·Â·Â·Â· 4821");
   const [note, setNote] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
-
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<PaymentsResponse>("/dashboard/payments")
-      .then(setData)
-      .catch(() => setError("Couldn't load payments. Please try again."));
-  }, []);
-
-  useEffect(load, [load]);
 
   useEffect(() => {
     if (!toast) return;
@@ -56,7 +42,7 @@ export function PaymentsPage() {
   const openPayout = () => {
     if (!data) return;
     setAmount(data.summary.availableBalance > 0 ? String(data.summary.availableBalance) : "");
-    setMethod("Bank transfer ···· 4821");
+    setMethod("Bank transfer Â·Â·Â·Â· 4821");
     setNote("");
     setFieldErrors({});
     setModalOpen(true);
@@ -72,18 +58,9 @@ export function PaymentsPage() {
         method,
         note,
       });
-      setData((curr) =>
-        curr
-          ? {
-              ...curr,
-              summary: res.summary,
-              payouts: [res.payout, ...curr.payouts],
-            }
-          : curr,
-      );
       setModalOpen(false);
       setToast({ message: res.message || "Payout request submitted.", tone: "success" });
-      window.dispatchEvent(new Event("sd:nav-refresh"));
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "payments"] });
     } catch (err) {
       if (err instanceof ApiError) {
         setFieldErrors(err.errors ?? {});
@@ -96,7 +73,7 @@ export function PaymentsPage() {
     }
   };
 
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) return <ErrorBanner message="Couldn't load payments. Please try again." onRetry={() => void refetch()} />;
   if (!data) return <DashboardSkeleton rows={3} />;
 
   const { summary } = data;
@@ -153,7 +130,7 @@ export function PaymentsPage() {
           <div className="sd-card-head"><div><h2>Payout breakdown</h2><p>How your revenue is distributed.</p></div></div>
           <dl className="sd-detail-list sd-detail-list-lg">
             <div><dt>Gross revenue</dt><dd>{formatPrice(summary.grossRevenue)}</dd></div>
-            <div><dt>Platform fee (8%)</dt><dd>−{formatPrice(summary.platformFee)}</dd></div>
+            <div><dt>Platform fee (8%)</dt><dd>âˆ’{formatPrice(summary.platformFee)}</dd></div>
             <div><dt>Net earnings</dt><dd><strong>{formatPrice(summary.netEarnings)}</strong></dd></div>
             <div><dt>Unpaid invoices</dt><dd>{formatPrice(summary.unpaid)}</dd></div>
             <div><dt>Pending payouts</dt><dd>{formatPrice(summary.pendingPayout)}</dd></div>
@@ -187,7 +164,7 @@ export function PaymentsPage() {
                     <td><strong>{formatPrice(payout.amount)}</strong></td>
                     <td><StatusBadge status={payout.status} /></td>
                     <td>{formatDate(payout.requestedAt)}</td>
-                    <td>{payout.paidAt ? formatDate(payout.paidAt) : "—"}</td>
+                    <td>{payout.paidAt ? formatDate(payout.paidAt) : "â€”"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -254,7 +231,7 @@ export function PaymentsPage() {
               Cancel
             </button>
             <button type="submit" form="payout-form" className="sd-btn sd-btn-primary" disabled={saving}>
-              {saving ? "Submitting…" : "Request payout"}
+              {saving ? "Submittingâ€¦" : "Request payout"}
             </button>
           </>
         }
@@ -262,7 +239,7 @@ export function PaymentsPage() {
         <form id="payout-form" className="sd-form" onSubmit={submitPayout}>
           <div className="sd-rfq-context">
             <strong>Available balance: {formatPrice(summary.availableBalance)}</strong>
-            <span>Payouts are processed within 3–5 business days.</span>
+            <span>Payouts are processed within 3â€“5 business days.</span>
           </div>
           <label className="sd-field">
             <span>Amount to withdraw (CAD) *</span>
@@ -280,7 +257,7 @@ export function PaymentsPage() {
           <label className="sd-field">
             <span>Payout method</span>
             <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="Bank transfer ···· 4821">Bank transfer ···· 4821</option>
+              <option value="Bank transfer Â·Â·Â·Â· 4821">Bank transfer Â·Â·Â·Â· 4821</option>
               <option value="Interac e-Transfer">Interac e-Transfer</option>
               <option value="Wire transfer">Wire transfer</option>
             </select>

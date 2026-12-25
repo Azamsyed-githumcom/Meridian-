@@ -11,11 +11,83 @@ import {
 } from "@/services/mappers.js";
 import type { Category } from "@/utils/types.js";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CACHE_TTL = 5 * 60 * 1000;
+const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
+const SIGNED_URL_REFRESH_MARGIN = 24 * 60 * 60 * 1000;
+
+type CacheEntry<T> = { value: T; expiresAt: number };
+
+let generation = 0;
+const categoryCache = new Map<string, CacheEntry<Row[]>>();
+const categoryInflight = new Map<string, Promise<Row[]>>();
+const publicSupplierCache = new Map<string, CacheEntry<Map<string, Row>>>();
+const publicSupplierInflight = new Map<string, Promise<Map<string, Row>>>();
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>();
+let signedUrlInflight = new Map<string, Promise<Map<string, string>>>();
+
+function cached<T>(
+  store: Map<string, CacheEntry<T>>,
+  inflight: Map<string, Promise<T>>,
+  key: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const entry = store.get(key);
+  if (entry && entry.expiresAt > Date.now()) return Promise.resolve(entry.value);
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const currentGeneration = generation;
+  const promise = fn()
+    .then((value) => {
+      if (currentGeneration === generation) {
+        store.set(key, { value, expiresAt: Date.now() + CACHE_TTL });
+      }
+      return value;
+    })
+    .finally(() => {
+      if (inflight.get(key) === promise) inflight.delete(key);
+    });
+  inflight.set(key, promise);
+  return promise;
+}
+
+export function clearServiceCaches() {
+  generation += 1;
+  categoryCache.clear();
+  categoryInflight.clear();
+  publicSupplierCache.clear();
+  publicSupplierInflight.clear();
+  signedUrlCache.clear();
+  signedUrlInflight = new Map();
+}
+
+function validUuids(values: unknown[]): string[] {
+  return Array.from(new Set(values.map((value) => s(value)).filter((value) => UUID_RE.test(value))));
+}
+
 export async function fetchRows(table: string, select = "*", orderBy?: string, ascending = true, limit?: number): Promise<Row[]> {
   const client = requireSupabase();
   let query = client.from(table).select(select);
   if (orderBy) query = query.order(orderBy, { ascending });
   if (limit) query = query.limit(limit);
+  const { data, error } = await query;
+  if (error) throw toApiError(error);
+  return (data ?? []) as Row[];
+}
+
+export async function fetchRowsIn(
+  table: string,
+  select: string,
+  column: string,
+  values: unknown[],
+  orderBy?: string,
+  ascending = true,
+): Promise<Row[]> {
+  const ids = validUuids(values);
+  if (!ids.length) return [];
+  const client = requireSupabase();
+  let query = client.from(table).select(select).in(column, ids);
+  if (orderBy) query = query.order(orderBy, { ascending });
   const { data, error } = await query;
   if (error) throw toApiError(error);
   return (data ?? []) as Row[];
@@ -35,28 +107,28 @@ export async function fetchSupplierByUser(userId: string): Promise<Row | null> {
   return (data as Row | null) ?? null;
 }
 
-export async function fetchCategories(): Promise<{ rows: Row[]; map: Map<string, Category> }> {
-  const rows = await fetchRows("categories", "*", "position", true);
+async function fetchCategoryRows(): Promise<Row[]> {
+  return cached(categoryCache, categoryInflight, "all", async () => {
+    return fetchRows("categories", "*", "position", true);
+  });
+}
+
+async function fetchCategoryCounts(): Promise<Record<string, number>> {
   const client = requireSupabase();
   const { data, error } = await client.from("products").select("category_id");
   if (error) throw toApiError(error);
   const counts: Record<string, number> = {};
   for (const row of (data ?? []) as Row[]) {
-    const id = String(row.category_id);
+    const id = s(row.category_id);
     counts[id] = (counts[id] ?? 0) + 1;
   }
+  return counts;
+}
+
+export async function fetchCategories(includeCounts = true): Promise<{ rows: Row[]; map: Map<string, Category> }> {
+  const rows = await fetchCategoryRows();
+  const counts = includeCounts ? await fetchCategoryCounts() : undefined;
   return { rows, map: mapCategories(rows, counts) };
-}
-
-async function isAuthenticated(): Promise<boolean> {
-  const client = requireSupabase();
-  const { data } = await client.auth.getSession();
-  return Boolean(data.session);
-}
-
-export async function fetchPublicSuppliersMap(): Promise<Map<string, Row>> {
-  const rows = await fetchRows("public_suppliers", "*");
-  return new Map(rows.map((row) => [s(row.user_id), row]));
 }
 
 function profileFromPublicSupplier(row: Row): Row {
@@ -74,10 +146,32 @@ function profileFromPublicSupplier(row: Row): Row {
   };
 }
 
+export async function fetchPublicSuppliersMap(): Promise<Map<string, Row>> {
+  return cached(publicSupplierCache, publicSupplierInflight, "all", async () => {
+    const rows = await fetchRows("public_suppliers", "*");
+    return new Map(rows.map((row) => [s(row.user_id), row]));
+  });
+}
+
+export function directoryProfiles(publicSuppliers: Map<string, Row>, current?: Row | null): Map<string, Row> {
+  const profiles = new Map<string, Row>();
+  if (current && s(current.id)) profiles.set(s(current.id), current);
+  for (const [userId, supplier] of publicSuppliers) {
+    if (!profiles.has(userId)) profiles.set(userId, profileFromPublicSupplier(supplier));
+  }
+  return profiles;
+}
+
+async function isAuthenticated(): Promise<boolean> {
+  const client = requireSupabase();
+  const { data } = await client.auth.getSession();
+  return Boolean(data.session);
+}
+
 export async function fetchProfilesMap(): Promise<Map<string, Row>> {
   const publicSuppliers = await fetchPublicSuppliersMap();
   const rows = (await isAuthenticated()) ? await fetchRows("profiles", "*") : [];
-  const map = new Map(rows.map((row) => [String(row.id), row]));
+  const map = new Map(rows.map((row) => [s(row.id), row]));
   for (const [userId, supplier] of publicSuppliers) {
     if (!map.has(userId)) map.set(userId, profileFromPublicSupplier(supplier));
   }
@@ -92,27 +186,75 @@ export async function fetchSuppliersMap(): Promise<Map<string, Row>> {
   return map;
 }
 
-export async function fetchProductImagesMap(): Promise<Map<string, string[]>> {
-  const rows = await fetchRows("product_images", "*", "position", true);
-  const signed = new Map<string, string>();
-  const paths = rows
-    .map((row) => String(row.storage_path ?? "").trim())
-    .filter((path) => path && !rows.some((row) => String(row.storage_path ?? "").trim() === path && String(row.url ?? "").trim()));
-  if (paths.length) {
-    try {
-      const client = requireSupabase();
-      const { data } = await client.storage.from("product-images").createSignedUrls(Array.from(new Set(paths)), 60 * 60 * 24 * 7);
-      for (const item of data ?? []) {
-        if (item.path && item.signedUrl) signed.set(item.path, item.signedUrl);
-      }
-    } catch {
-      // Fall through to any stored URL; public products still render static assets.
-    }
+async function signPaths(paths: string[]): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const now = Date.now();
+  const missing: string[] = [];
+  for (const path of paths) {
+    const cached = signedUrlCache.get(path);
+    if (cached && cached.expiresAt - SIGNED_URL_REFRESH_MARGIN > now) result.set(path, cached.url);
+    else missing.push(path);
   }
+  if (!missing.length) return result;
+
+  const toSign = Array.from(new Set(missing)).sort();
+  const signKey = toSign.join("|");
+  let pending = signedUrlInflight.get(signKey);
+  if (!pending) {
+    const currentGeneration = generation;
+    pending = (async () => {
+      try {
+        const client = requireSupabase();
+        const { data } = await client.storage
+          .from("product-images")
+          .createSignedUrls(toSign, SIGNED_URL_TTL_SECONDS);
+        const signed = new Map<string, string>();
+        for (const item of data ?? []) {
+          if (item.path && item.signedUrl) {
+            signed.set(item.path, item.signedUrl);
+            if (currentGeneration === generation) {
+              signedUrlCache.set(item.path, {
+                url: item.signedUrl,
+                expiresAt: now + SIGNED_URL_TTL_SECONDS * 1000,
+              });
+            }
+          }
+        }
+        return signed;
+      } catch {
+        return new Map<string, string>();
+      }
+    })().finally(() => {
+      if (signedUrlInflight.get(signKey) === pending) signedUrlInflight.delete(signKey);
+    });
+    signedUrlInflight.set(signKey, pending);
+  }
+  const signed = await pending;
+  for (const path of missing) {
+    const url = signed.get(path);
+    if (url) result.set(path, url);
+  }
+  return result;
+}
+
+export async function fetchProductImagesMap(productIds?: unknown[]): Promise<Map<string, string[]>> {
+  const rows = productIds
+    ? await fetchRowsIn("product_images", "*", "product_id", productIds, "position", true)
+    : await fetchRows("product_images", "*", "position", true);
+  const directPaths = new Set(
+    rows
+      .filter((row) => s(row.url))
+      .map((row) => s(row.storage_path))
+      .filter(Boolean),
+  );
+  const paths = rows
+    .map((row) => s(row.storage_path))
+    .filter((path) => path && !directPaths.has(path));
+  const signed = paths.length ? await signPaths(Array.from(new Set(paths))) : new Map<string, string>();
   const map = new Map<string, string[]>();
   for (const row of rows) {
-    const productId = String(row.product_id);
-    const url = String(row.url ?? "").trim() || signed.get(String(row.storage_path ?? "").trim()) || "";
+    const productId = s(row.product_id);
+    const url = s(row.url) || signed.get(s(row.storage_path)) || "";
     if (!url) continue;
     const list = map.get(productId) ?? [];
     list.push(url);
@@ -121,9 +263,27 @@ export async function fetchProductImagesMap(): Promise<Map<string, string[]>> {
   return map;
 }
 
+export async function buildProductContext(
+  productRows: Row[],
+  options: { profile?: Row | null } = {},
+): Promise<ProductContext> {
+  const productIds = productRows.map((row) => s(row.id));
+  const [categories, publicSuppliers, images] = await Promise.all([
+    fetchCategories(false),
+    fetchPublicSuppliersMap(),
+    fetchProductImagesMap(productIds),
+  ]);
+  return {
+    categories: categories.map,
+    profiles: directoryProfiles(publicSuppliers, options.profile),
+    suppliers: publicSuppliers,
+    images,
+  };
+}
+
 export async function fetchProductContext(): Promise<{ ctx: ProductContext; raw: Row[] }> {
   const [categories, profiles, suppliers, images, products] = await Promise.all([
-    fetchCategories(),
+    fetchCategories(false),
     fetchProfilesMap(),
     fetchSuppliersMap(),
     fetchProductImagesMap(),
@@ -140,29 +300,79 @@ export async function fetchProductContext(): Promise<{ ctx: ProductContext; raw:
   };
 }
 
+export async function buildQuotationContext(
+  quotationRows: Row[],
+  options: { profile?: Row | null } = {},
+): Promise<QuotationContext & { itemRows: Row[]; quotationRows: Row[] }> {
+  const quotationIds = quotationRows.map((row) => s(row.id));
+  const productIds = quotationRows.map((row) => s(row.product_id));
+  const [items, products, publicSuppliers] = await Promise.all([
+    fetchRowsIn("quotation_items", "*", "quotation_id", quotationIds, "position", true),
+    fetchRowsIn("products", "id,slug,name,part_number", "id", productIds),
+    fetchPublicSuppliersMap(),
+  ]);
+  return {
+    items,
+    itemRows: items,
+    quotationRows,
+    profiles: directoryProfiles(publicSuppliers, options.profile),
+    suppliers: publicSuppliers,
+    products: new Map(products.map((row) => [s(row.id), row])),
+  };
+}
+
 export async function fetchQuotationContext(): Promise<{
   ctx: QuotationContext & { itemRows: Row[]; quotationRows: Row[] };
   itemRows: Row[];
   quotationRows: Row[];
 }> {
-  const [quotations, items, profiles, suppliers] = await Promise.all([
+  const [quotations, items, profiles, suppliers, products] = await Promise.all([
     fetchRows("quotations", "*", "created_at", false),
     fetchRows("quotation_items", "*", "position", true),
     fetchProfilesMap(),
     fetchSuppliersMap(),
+    fetchRows("products", "id,slug,name,part_number"),
   ]);
-  const { raw: products } = await fetchProductContext();
   return {
     ctx: {
-      items: items,
+      items,
       itemRows: items,
       quotationRows: quotations,
       profiles,
       suppliers,
-      products: new Map(products.map((row) => [String(row.id), row])),
+      products: new Map(products.map((row) => [s(row.id), row])),
     },
     itemRows: items,
     quotationRows: quotations,
+  };
+}
+
+export async function buildOrderContext(
+  orderRows: Row[],
+  options: { profile?: Row | null; includeEvents?: boolean; includeImages?: boolean } = {},
+): Promise<OrderContext> {
+  const orderIds = orderRows.map((row) => s(row.id));
+  const items = orderIds.length
+    ? await fetchRowsIn("order_items", "*", "order_id", orderIds, "position", true)
+    : [];
+  const productIds = [
+    ...orderRows.map((row) => s(row.product_id)),
+    ...items.map((row) => s(row.product_id)),
+  ];
+  const includeEvents = options.includeEvents !== false;
+  const includeImages = options.includeImages !== false;
+  const [events, publicSuppliers, productImages] = await Promise.all([
+    includeEvents ? fetchRowsIn("order_events", "*", "order_id", orderIds, "created_at", true) : Promise.resolve([]),
+    fetchPublicSuppliersMap(),
+    includeImages ? fetchProductImagesMap(productIds) : Promise.resolve(new Map<string, string[]>()),
+  ]);
+  return {
+    items,
+    events,
+    profiles: directoryProfiles(publicSuppliers, options.profile),
+    suppliers: publicSuppliers,
+    products: new Map(),
+    productImages,
   };
 }
 
@@ -173,7 +383,7 @@ export async function fetchOrderContext(): Promise<{ ctx: OrderContext; orderRow
     fetchRows("order_events", "*", "created_at", true),
     fetchProfilesMap(),
     fetchSuppliersMap(),
-    fetchRows("products", "*"),
+    fetchRows("products", "id,slug,name,part_number"),
     fetchProductImagesMap(),
   ]);
   return {
@@ -183,7 +393,7 @@ export async function fetchOrderContext(): Promise<{ ctx: OrderContext; orderRow
       events,
       profiles,
       suppliers,
-      products: new Map(products.map((row) => [String(row.id), row])),
+      products: new Map(products.map((row) => [s(row.id), row])),
       productImages,
     },
   };

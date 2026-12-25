@@ -1,8 +1,9 @@
-import { Suspense, useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Suspense } from "react";
+import { Outlet } from "react-router-dom";
 import { BrandLogo } from "@/components/BrandLogo.js";
 import { WorkspaceShell } from "@/components/WorkspaceShell.js";
 import { useAuth } from "@/hooks/auth.js";
+import { useBuyerNavCounts } from "@/hooks/queries.js";
 import { useCart } from "@/hooks/cart.js";
 import type { NavItem } from "@/components/WorkspaceNav.js";
 import {
@@ -15,7 +16,6 @@ import {
   ShieldCheck,
   UserIcon,
 } from "@/components/Icons.js";
-import { api } from "@/utils/api.js";
 import type { BuyerNavCounts } from "@/utils/types.js";
 
 function buildNavItems(counts: BuyerNavCounts & { savedParts: number }): NavItem[] {
@@ -58,31 +58,12 @@ function buildNavItems(counts: BuyerNavCounts & { savedParts: number }): NavItem
 export function BuyerLayout() {
   const { user } = useAuth();
   const { count } = useCart();
-  const { pathname } = useLocation();
-  const [counts, setCounts] = useState<BuyerNavCounts>({
+  const { data } = useBuyerNavCounts();
+  const counts: BuyerNavCounts = data ?? {
     openInquiries: 0,
     quotesReady: 0,
     activeOrders: 0,
-  });
-
-  useEffect(() => {
-    let alive = true;
-    const refresh = () => {
-      api
-        .get<BuyerNavCounts>("/buyer/nav")
-        .then((next) => {
-          if (alive) setCounts(next);
-        })
-        .catch(() => undefined);
-    };
-    refresh();
-    window.addEventListener("hi:buyer-nav-refresh", refresh);
-    return () => {
-      alive = false;
-      window.removeEventListener("hi:buyer-nav-refresh", refresh);
-    };
-  }, [pathname]);
-
+  };
   const workspaceName = user?.company ?? user?.name ?? "Buyer";
 
   return (

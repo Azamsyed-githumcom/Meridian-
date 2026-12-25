@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useSupplierMessages } from "@/hooks/queries.js";
 import { DashboardSkeleton, EmptyState, ErrorBanner, PageHeader } from "@/components/dashboard/DashboardUI.js";
 import { MailIcon, SearchIcon, SendIcon } from "@/components/Icons.js";
 import { formatDateTime, initials, timeAgo } from "@/utils/utils.js";
 import type { SupplierConversation } from "@/utils/types.js";
 
-type MessagesResponse = { conversations: SupplierConversation[]; unread: number };
-
 export function MessagesPage() {
-  const [conversations, setConversations] = useState<SupplierConversation[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierMessages();
+  const conversations = data?.conversations ?? null;
+  const errorMessage = error ? "Couldn't load messages. Please try again." : null;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [reply, setReply] = useState("");
@@ -17,18 +21,9 @@ export function MessagesPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
 
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<MessagesResponse>("/dashboard/messages")
-      .then((res) => {
-        setConversations(res.conversations);
-        setActiveId((curr) => curr ?? res.conversations[0]?.id ?? null);
-      })
-      .catch(() => setError("Couldn't load messages. Please try again."));
-  }, []);
-
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (!activeId && conversations?.length) setActiveId(conversations[0].id);
+  }, [activeId, conversations]);
 
   const active = useMemo(
     () => conversations?.find((c) => c.id === activeId) ?? null,
@@ -65,18 +60,13 @@ export function MessagesPage() {
       .patch(`/dashboard/messages/${activeId}/read`)
       .then(() => {
         if (!alive) return;
-        setConversations((curr) =>
-          curr?.map((c) =>
-            c.id === activeId ? { ...c, unread: false, messages: c.messages.map((m) => ({ ...m, read: true })) } : c,
-          ) ?? null,
-        );
-        window.dispatchEvent(new Event("sd:nav-refresh"));
+        return queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [activeId, conversations]);
+  }, [activeId, conversations, queryClient, user?.id]);
 
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,8 +80,9 @@ export function MessagesPage() {
       const res = await api.post<{ conversation: SupplierConversation }>(`/dashboard/messages/${active.id}/reply`, {
         body: reply.trim(),
       });
-      setConversations((curr) => curr?.map((c) => (c.id === res.conversation.id ? res.conversation : c)) ?? null);
       setReply("");
+      await queryClient.invalidateQueries({ queryKey: ["supplier", user?.id] });
+      if (res.conversation?.id) setActiveId(res.conversation.id);
     } catch (err) {
       setSendError(err instanceof ApiError ? err.message : "Could not send your message.");
     } finally {
@@ -103,8 +94,8 @@ export function MessagesPage() {
     <div className="sd-page">
       <PageHeader title="Messages" subtitle="Buyer conversations linked to your orders and quotations." />
 
-      {error ? (
-        <ErrorBanner message={error} onRetry={load} />
+      {errorMessage ? (
+        <ErrorBanner message={errorMessage} onRetry={() => void refetch()} />
       ) : !conversations ? (
         <DashboardSkeleton rows={2} />
       ) : conversations.length ? (

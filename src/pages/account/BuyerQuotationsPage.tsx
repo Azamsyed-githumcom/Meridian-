@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/utils/api.js";
+import { useAuth } from "@/hooks/auth.js";
+import { useBuyerQuotations } from "@/hooks/queries.js";
 import { BuyerEmptyState, BuyerLoading, BuyerPageHeader, BuyerPill } from "@/components/buyer/BuyerUI.js";
 import {
   ArrowRight,
@@ -86,10 +89,16 @@ function itemImageFor(quote: BuyerQuotation, item: QuotationItem) {
 }
 
 export function BuyerQuotationsPage() {
-  const [quotes, setQuotes] = useState<BuyerQuotation[] | null>(null);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, isError } = useBuyerQuotations();
+  const quotes = data?.quotations ?? (isError ? [] : null);
   const [tab, setTab] = useState<Tab>("ALL");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; message: string } | null>(null);
+  const displayedNotice = isError
+    ? { tone: "error" as const, message: "We could not load your quotation requests. Please refresh and try again." }
+    : notice;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const toggleDetails = (id: string) => {
@@ -100,24 +109,6 @@ export function BuyerQuotationsPage() {
       return next;
     });
   };
-
-  useEffect(() => {
-    let alive = true;
-    api
-      .get<{ quotations: BuyerQuotation[] }>("/buyer/quotations")
-      .then((data) => {
-        if (alive) setQuotes(data.quotations);
-      })
-      .catch(() => {
-        if (alive) {
-          setQuotes([]);
-          setNotice({ tone: "error", message: "We could not load your quotation requests. Please refresh and try again." });
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const counts = useMemo(() => {
     const source = quotes ?? [];
@@ -150,9 +141,8 @@ export function BuyerQuotationsPage() {
         `/buyer/quotations/${quote.id}/status`,
         { status },
       );
-      setQuotes((current) => (current ?? []).map((item) => (item.id === quote.id ? res.quotation : item)));
       setNotice({ tone: "success", message: res.message });
-      window.dispatchEvent(new Event("hi:buyer-nav-refresh"));
+      await queryClient.invalidateQueries({ queryKey: ["buyer", user?.id] });
     } catch (err) {
       setNotice({
         tone: "error",
@@ -199,9 +189,9 @@ export function BuyerQuotationsPage() {
         </div>
       </div>
 
-      {notice && (
-        <div className={`bd-alert bd-alert--${notice.tone}`} role="status">
-          {notice.message}
+      {displayedNotice && (
+        <div className={`bd-alert bd-alert--${displayedNotice.tone}`} role="status">
+          {displayedNotice.message}
         </div>
       )}
 

@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "@/utils/api.js";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/auth.js";
+import { useSupplierProfile } from "@/hooks/queries.js";
 import { SupplierProfileForm } from "@/components/forms/SupplierProfileForm.js";
 import { DashboardSkeleton, ErrorBanner, PageHeader } from "@/components/dashboard/DashboardUI.js";
 import { ArrowUpRight, CheckCircleIcon, ShieldCheck, StoreIcon } from "@/components/Icons.js";
 import type { SupplierProfile } from "@/utils/types.js";
-
-type ProfileResponse = { profile: SupplierProfile | null; completion: number };
 
 const FIELD_LABELS: { key: keyof SupplierProfile; label: string }[] = [
   { key: "companyName", label: "Company name" },
@@ -26,26 +24,16 @@ const FIELD_LABELS: { key: keyof SupplierProfile; label: string }[] = [
 ];
 
 export function DashboardProfilePage() {
-  const { refresh } = useAuth();
-  const [data, setData] = useState<ProfileResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    setError(null);
-    api
-      .get<ProfileResponse>("/dashboard/profile")
-      .then(setData)
-      .catch(() => setError("Couldn't load your store profile. Please try again."));
-  }, []);
-
-  useEffect(load, [load]);
+  const { user, refresh } = useAuth();
+  const queryClient = useQueryClient();
+  const { data, error, refetch } = useSupplierProfile();
 
   const handleSaved = () => {
-    load();
+    void queryClient.invalidateQueries({ queryKey: ["supplier", user?.id, "profile"] });
     refresh().catch(() => undefined);
   };
 
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) return <ErrorBanner message="Couldn't load your store profile. Please try again." onRetry={() => void refetch()} />;
   if (!data) return <DashboardSkeleton rows={2} />;
 
   const { profile, completion } = data;
