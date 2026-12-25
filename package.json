@@ -4,11 +4,16 @@
   "private": true,
   "description": "Hammer Industrial - premium heavy equipment replacement parts marketplace.",
   "type": "module",
+  "engines": {
+    "node": ">=20.12.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "start": "node server/index.mjs",
     "typecheck": "tsc --noEmit",
+    "test:catalogue": "node --test server/catalogue.test.mjs",
     "admin:provision": "node scripts/provision-admin.mjs"
   },
   "dependencies": {

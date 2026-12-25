@@ -115,6 +115,7 @@ export function mapCategory(row: Row, count?: number): Category {
     description: s(row.description),
     imageUrl: s(row.image) || s(row.image_url),
     position: n(row.position),
+    isActive: row.is_active !== false,
     subcategories: json<string[]>(row.subcategories, []),
     _count: { products: count ?? 0 },
   };
@@ -633,7 +634,7 @@ export function mapConversation(row: Row, messages: Row[], side: "SUPPLIER" | "B
     orderId: s(row.order_id) || null,
     quotationId: s(row.quotation_id) || null,
     buyerName: s(row.buyer_name),
-    buyerCompany: "",
+    buyerCompany: s(row.buyer_company) || s(row.buyer_name) || s(row.buyer_email),
     buyerEmail: s(row.buyer_email),
     productName: s(row.subject) || null,
     lastMessageAt: s(row.last_message_at ?? row.updated_at ?? row.created_at),

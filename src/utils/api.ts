@@ -11,6 +11,15 @@ import {
 } from "@/services/auth.service.js";
 import { getAdminNavCounts, getAdminOverview } from "@/services/admin.service.js";
 import {
+  createQuotationRequest,
+  getBuyerInquiries,
+  getBuyerNavCounts,
+  getBuyerOrders,
+  getBuyerOverview,
+  getBuyerQuotations,
+  updateBuyerQuotationStatus,
+} from "@/services/buyer-workspace.service.js";
+import {
   deleteBuyerAccount,
   getAdminBuyer,
   getAdminBuyers,
@@ -70,6 +79,27 @@ import {
   setSupplierActive,
   setSupplierVerified,
 } from "@/services/suppliers.service.js";
+import {
+  getSupplierInquiries,
+  getSupplierMessages,
+  getSupplierNavCounts,
+  getSupplierOrder,
+  getSupplierOrders,
+  getSupplierOverview,
+  getSupplierPayments,
+  getSupplierQuotations,
+  getSupplierSettings,
+  markAllSupplierNotificationsRead,
+  markSupplierMessageRead,
+  markSupplierNotificationRead,
+  replySupplierMessage,
+  requestSupplierPayout,
+  respondSupplierQuotation,
+  updateSupplierInquiryStatus,
+  updateSupplierOrderStatus,
+  updateSupplierQuotationStatus,
+  updateSupplierSettings,
+} from "@/services/supplier-workspace.service.js";
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 type ApiBody = Record<string, unknown> | unknown[];
@@ -129,13 +159,12 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
     return result ?? { status: "ok", message: "Your inquiry was submitted." };
   }
 
-  if (parts.length === 2 && first === "inquiries" && second === "supplier" && method === "GET") {
-    const client = requireSupabase();
-    const profile = await getAuthenticatedUser();
-    if (!profile || profile.role !== "SUPPLIER") throw new ApiError("Supplier access required.", 403);
-    const { data: rows, error } = await client.from("inquiries").select("*").eq("supplier_id", profile.id).order("created_at", { ascending: false });
-    if (error) throw toApiError(error);
-    return { inquiries: rows ?? [] };
+  if (parts.length === 1 && first === "quotations" && method === "POST") return createQuotationRequest(data);
+
+  if (parts.length === 2 && first === "inquiries" && second === "buyer" && method === "GET") return getBuyerInquiries();
+  if (parts.length === 2 && first === "inquiries" && second === "supplier" && method === "GET") return getSupplierInquiries();
+  if (parts.length === 3 && first === "inquiries" && third === "status" && method === "PATCH") {
+    return updateSupplierInquiryStatus(second, data);
   }
 
   if (parts.length === 2 && first === "inquiries" && method === "PATCH") {
@@ -155,10 +184,49 @@ async function handle(pathname: string, method: Method, search: URLSearchParams,
   if (parts.length === 2 && first === "account" && second === "password" && method === "PUT") return changePassword(data);
   if (parts.length === 2 && first === "account" && second === "supplier-profile" && method === "PUT") return updateSupplierProfile(data);
 
-  if (parts.length === 1 && first === "dashboard" && method === "GET") return getDashboardProfile();
+  if (parts.length === 2 && first === "buyer" && second === "nav" && method === "GET") return getBuyerNavCounts();
+  if (parts.length === 2 && first === "buyer" && second === "overview" && method === "GET") return getBuyerOverview();
+  if (parts.length === 2 && first === "buyer" && second === "quotations" && method === "GET") return getBuyerQuotations();
+  if (parts.length === 4 && first === "buyer" && second === "quotations" && parts[3] === "status" && method === "PATCH") {
+    return updateBuyerQuotationStatus(third, data);
+  }
+  if (parts.length === 2 && first === "buyer" && second === "orders" && method === "GET") return getBuyerOrders();
+
+  if (parts.length === 1 && first === "dashboard" && method === "GET") return getSupplierOverview();
+  if (parts.length === 2 && first === "dashboard" && second === "nav" && method === "GET") return getSupplierNavCounts();
+  if (parts.length === 2 && first === "dashboard" && second === "overview" && method === "GET") return getSupplierOverview();
+  if (parts.length === 4 && first === "dashboard" && second === "notifications" && parts[3] === "read" && method === "PATCH") {
+    return markSupplierNotificationRead(third);
+  }
+  if (parts.length === 3 && first === "dashboard" && second === "notifications" && third === "read-all" && method === "POST") {
+    return markAllSupplierNotificationsRead();
+  }
   if (parts.length === 2 && first === "dashboard" && second === "profile" && method === "GET") return getDashboardProfile();
   if (parts.length === 2 && first === "dashboard" && second === "products" && method === "GET") return getSupplierProducts(search);
   if (parts.length === 3 && first === "dashboard" && second === "products" && method === "GET") return getSupplierProduct(third);
+  if (parts.length === 2 && first === "dashboard" && second === "orders" && method === "GET") return getSupplierOrders(search);
+  if (parts.length === 3 && first === "dashboard" && second === "orders" && method === "GET") return getSupplierOrder(third);
+  if (parts.length === 4 && first === "dashboard" && second === "orders" && parts[3] === "status" && method === "PATCH") {
+    return updateSupplierOrderStatus(third, data);
+  }
+  if (parts.length === 2 && first === "dashboard" && second === "quotations" && method === "GET") return getSupplierQuotations(search);
+  if (parts.length === 4 && first === "dashboard" && second === "quotations" && parts[3] === "respond" && method === "POST") {
+    return respondSupplierQuotation(third, data);
+  }
+  if (parts.length === 4 && first === "dashboard" && second === "quotations" && parts[3] === "status" && method === "PATCH") {
+    return updateSupplierQuotationStatus(third, data);
+  }
+  if (parts.length === 2 && first === "dashboard" && second === "messages" && method === "GET") return getSupplierMessages();
+  if (parts.length === 4 && first === "dashboard" && second === "messages" && parts[3] === "read" && method === "PATCH") {
+    return markSupplierMessageRead(third);
+  }
+  if (parts.length === 4 && first === "dashboard" && second === "messages" && parts[3] === "reply" && method === "POST") {
+    return replySupplierMessage(third, data);
+  }
+  if (parts.length === 2 && first === "dashboard" && second === "payments" && method === "GET") return getSupplierPayments();
+  if (parts.length === 2 && first === "dashboard" && second === "payouts" && method === "POST") return requestSupplierPayout(data);
+  if (parts.length === 2 && first === "dashboard" && second === "settings" && method === "GET") return getSupplierSettings();
+  if (parts.length === 2 && first === "dashboard" && second === "settings" && method === "PUT") return updateSupplierSettings(data);
 
   if (parts.length === 2 && first === "admin" && second === "overview" && method === "GET") return getAdminOverview();
   if (parts.length === 2 && first === "admin" && second === "nav" && method === "GET") return getAdminNavCounts();

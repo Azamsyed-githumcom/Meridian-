@@ -18,6 +18,7 @@ const AdminCategoriesPage = lazy(() => import("@/pages/admin/AdminCategoriesPage
 const AdminLoginPage = lazy(() => import("@/pages/admin/AdminLoginPage.js").then((m) => ({ default: m.AdminLoginPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/admin/AdminOverviewPage.js").then((m) => ({ default: m.AdminOverviewPage })));
 const AdminProductsPage = lazy(() => import("@/pages/admin/AdminProductsPage.js").then((m) => ({ default: m.AdminProductsPage })));
+const AdminNewProductPage = lazy(() => import("@/pages/admin/AdminNewProductPage.js").then((m) => ({ default: m.AdminNewProductPage })));
 const AdminReviewDetailPage = lazy(() => import("@/pages/admin/AdminReviewDetailPage.js").then((m) => ({ default: m.AdminReviewDetailPage })));
 const AdminUsersPage = lazy(() => import("@/pages/admin/AdminUsersPage.js").then((m) => ({ default: m.AdminUsersPage })));
 const AdminSupplierQuotationsPage = lazy(() => import("@/pages/admin/AdminSupplierQuotationsPage.js").then((m) => ({ default: m.AdminSupplierQuotationsPage })));
@@ -165,6 +166,7 @@ export function App() {
         <Route path="suppliers" element={<AdminSuppliersPage />} />
         <Route path="buyers" element={<AdminBuyersPage />} />
         <Route path="products" element={<AdminProductsPage />} />
+        <Route path="products/new" element={<AdminNewProductPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="orders" element={<AdminOrdersPage />} />
         <Route path="reviews" element={<Navigate to="/admin/supplier-quotations" replace />} />

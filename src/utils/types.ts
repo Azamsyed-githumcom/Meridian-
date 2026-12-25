@@ -13,6 +13,7 @@ export type Category = {
   description: string;
   imageUrl: string;
   position: number;
+  isActive?: boolean;
   subcategories?: string[];
   products?: { id: string }[];
   _count?: { products: number };

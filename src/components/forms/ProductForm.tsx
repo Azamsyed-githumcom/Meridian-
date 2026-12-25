@@ -28,11 +28,17 @@ export type ProductFormValues = {
 };
 
 export function ProductForm({
-  categories,
+  categories: initialCategories,
   values,
+  manualCategoryLoad = false,
+  isAdmin = false,
+  suppliers = [],
 }: {
-  categories: { id: string; name: string }[];
+  categories: { id: string; name: string; isActive?: boolean }[];
   values: ProductFormValues;
+  manualCategoryLoad?: boolean;
+  isAdmin?: boolean;
+  suppliers?: { id: string; label: string }[];
 }) {
   const navigate = useNavigate();
   const [state, setState] = useState<ApiState>({ status: "idle" });
@@ -44,6 +50,29 @@ export function ProductForm({
   const [specs, setSpecs] = useState<SpecItem[]>(
     values.specs.length ? values.specs : [{ label: "", value: "" }, { label: "", value: "" }],
   );
+  const [categoryOptions, setCategoryOptions] = useState(initialCategories.filter((category) =>
+    category.isActive !== false || category.id === values.categoryId));
+  const [selectedCategoryId, setSelectedCategoryId] = useState(values.categoryId);
+  const [selectedSupplierId, setSelectedSupplierId] = useState(suppliers[0]?.id ?? "");
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+
+  const loadCategories = async () => {
+    setCategoriesLoading(true);
+    setCategoriesError(null);
+    try {
+      const response = await api.get<{ categories: { id: string; name: string; is_active?: boolean }[] }>("/categories");
+      const next = response.categories.filter((category) => category.is_active !== false);
+      setCategoryOptions(next);
+      if (!next.some((category) => category.id === selectedCategoryId)) {
+        setSelectedCategoryId(next[0]?.id ?? "");
+      }
+    } catch (error) {
+      setCategoriesError(error instanceof ApiError ? error.message : "Couldn't load product categories. Please try again.");
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
 
   useEffect(() => () => previewUrls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
@@ -64,6 +93,7 @@ export function ProductForm({
     }
     form.set("action", action);
     if (values.id) form.set("id", values.id);
+    if (isAdmin) form.set("supplierId", selectedSupplierId);
     form.set("existingImages", JSON.stringify(existing));
 
     const fileInput = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>('input[name="images"]');
@@ -85,6 +115,9 @@ export function ProductForm({
       if (values.id) {
         await api.putForm<{ status: string }>(`/products/${values.id}`, form);
         navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?updated=1");
+      } else if (isAdmin) {
+        await api.postForm<{ status: string }>("/admin/products", form);
+        navigate(action === "draft" ? "/admin/products?draftSaved=1" : "/admin/products?created=1");
       } else {
         await api.postForm<{ status: string }>("/products", form);
         navigate(action === "draft" ? "/dashboard/products?draftSaved=1" : "/dashboard/products?submitted=1");
@@ -141,10 +174,29 @@ export function ProductForm({
             <div className="form-row three">
               <label className="field">
                 <span>Category *</span>
-                <select name="categoryId" defaultValue={values.categoryId} required>
-                  <option value="">Select a category</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                <select
+                  name="categoryId"
+                  value={selectedCategoryId}
+                  onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  required
+                  disabled={manualCategoryLoad && !categoryOptions.length}
+                >
+                  <option value="">{manualCategoryLoad && !categoryOptions.length ? "Load categories first" : "Select a category"}</option>
+                  {categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+                {manualCategoryLoad && (
+                  <div className="sd-category-load">
+                    <button
+                      type="button"
+                      className="sd-btn sd-btn-ghost sd-btn-sm"
+                      onClick={loadCategories}
+                      disabled={categoriesLoading}
+                    >
+                      {categoriesLoading ? "Loading categories…" : categoryOptions.length ? "Reload Categories" : "Load Categories"}
+                    </button>
+                    {categoriesError && <small className="sd-error-text" role="alert">{categoriesError}</small>}
+                  </div>
+                )}
                 <FieldError errors={state.errors?.categoryId} />
               </label>
               <label className="field">
@@ -158,6 +210,21 @@ export function ProductForm({
                 <FieldError errors={state.errors?.equipmentModel} />
               </label>
             </div>
+            {isAdmin && (
+              <label className="field">
+                <span>Supplier *</span>
+                <select
+                  name="supplierId"
+                  value={selectedSupplierId}
+                  onChange={(e) => setSelectedSupplierId(e.target.value)}
+                  required
+                >
+                  <option value="">Select a supplier</option>
+                  {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.label}</option>)}
+                </select>
+                <FieldError errors={state.errors?.supplierId} />
+              </label>
+            )}
             <label className="field">
               <span>Short summary *</span>
               <input name="summary" defaultValue={values.summary} maxLength={180} placeholder="One precise sentence for the catalogue." required />
@@ -330,7 +397,9 @@ export function ProductForm({
             <p>
               {values.id
                 ? "Saving a draft keeps the listing private. Submitting sends it to the admin review queue."
-                : "Save a draft to finish later, or submit now to enter the admin review queue."}
+                : isAdmin
+                  ? "Save a draft to finish later, or publish it immediately to the live catalogue."
+                  : "Save a draft to finish later, or submit now to enter the admin review queue."}
             </p>
             <div className="sd-form-actions">
               {canSaveDraft && (
@@ -339,10 +408,14 @@ export function ProductForm({
                 </button>
               )}
               <button type="submit" name="action" value="submit" className="sd-btn sd-btn-primary wide sd-btn-lg" disabled={pending !== null} aria-busy={pending === "submit"}>
-                {pending === "submit" ? "Submitting…" : values.id ? "Save & Submit for Approval" : "Submit for Approval"} <ArrowRight className="sd-icon" />
+                {pending === "submit"
+                  ? isAdmin ? "Publishing…" : "Submitting…"
+                  : isAdmin ? (values.id ? "Save & Publish" : "Publish Product") : values.id ? "Save & Submit for Approval" : "Submit for Approval"} <ArrowRight className="sd-icon" />
               </button>
             </div>
-            <Link to="/dashboard/products" className="sd-form-cancel">Cancel and return to products</Link>
+            <Link to={isAdmin ? "/admin/products" : "/dashboard/products"} className="sd-form-cancel">
+              Cancel and return to products
+            </Link>
           </div>
         </aside>
       </div>

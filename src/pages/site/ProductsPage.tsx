@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CategoryPicture } from "@/components/CategoryPicture.js";
 import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight, ArrowUpRight, SearchIcon } from "@/components/Icons.js";
-import { productCategories } from "@/utils/siteData.js";
 import { loadCatalogue, type CataloguePart } from "@/utils/catalogue.js";
+import { useCatalogueCategories } from "@/hooks/catalogueCategories.js";
 
 export function ProductsPage() {
   const [params] = useSearchParams();
@@ -15,6 +15,7 @@ export function ProductsPage() {
   const [products, setProducts] = useState<CataloguePart[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const productCategories = useCatalogueCategories();
 
   useEffect(() => {
     let active = true;
@@ -30,8 +31,14 @@ export function ProductsPage() {
     return () => { active = false; };
   }, []);
 
-  const countByCategory = (slug: string) =>
-    (products ?? []).filter((product) => product.categorySlug === slug).length;
+  const countsByCategory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const product of products ?? []) {
+      counts.set(product.categorySlug, (counts.get(product.categorySlug) ?? 0) + 1);
+    }
+    return counts;
+  }, [products]);
+  const countByCategory = (slug: string) => countsByCategory.get(slug) ?? 0;
 
   if (legacyQuery) {
     return <Navigate to={`/products/all?q=${encodeURIComponent(legacyQuery)}`} replace />;
@@ -52,7 +59,7 @@ export function ProductsPage() {
       <SiteHero
         eyebrow="Products"
         title={<>Parts that keep <em>heavy equipment moving.</em></>}
-        intro="Explore the supplied industrial parts catalogue across 14 categories. Send a part number and machine model to request confirmed fitment and pricing."
+        intro="Explore the parts catalogue across dedicated equipment and vehicle system categories. Send a part number and machine model to request confirmed fitment and pricing."
         image="/images/hero-desktop.webp"
         imageAlt="Heavy equipment working on a large industrial site"
         badge={{

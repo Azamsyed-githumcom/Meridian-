@@ -229,20 +229,24 @@ export async function updateProfile(input: Record<string, unknown>) {
 
   if (role === "SUPPLIER") {
     const supplierUpdate: Record<string, unknown> = {
-      company_name: s(input.companyName, s(input.company) || s(patch.company) || s(profile.company)),
-      tagline: s(input.tagline),
-      description: s(input.description),
-      specialties: s(input.specialties),
-      location: s(input.location),
-      country: s(input.country) || s(profile.country) || "",
-      website: s(input.website),
-      phone: s(input.phone) || "",
-      contact_name: s(input.contactName, s(patch.name)),
-      address: s(input.address),
-      business_type: s(input.businessType),
-      employees: s(input.employees),
       updated_at: new Date().toISOString(),
     };
+    if (input.companyName !== undefined || input.company !== undefined) {
+      supplierUpdate.company_name = s(input.companyName, s(input.company) || s(patch.company) || s(profile.company));
+    }
+    if (input.tagline !== undefined) supplierUpdate.tagline = s(input.tagline);
+    if (input.description !== undefined) supplierUpdate.description = s(input.description);
+    if (input.specialties !== undefined) supplierUpdate.specialties = s(input.specialties);
+    if (input.location !== undefined) supplierUpdate.location = s(input.location);
+    if (input.country !== undefined) supplierUpdate.country = s(input.country) || s(profile.country) || "";
+    if (input.website !== undefined) supplierUpdate.website = s(input.website);
+    if (input.phone !== undefined) supplierUpdate.phone = s(input.phone) || "";
+    if (input.contactName !== undefined || input.name !== undefined) {
+      supplierUpdate.contact_name = s(input.contactName, s(patch.name));
+    }
+    if (input.address !== undefined) supplierUpdate.address = s(input.address);
+    if (input.businessType !== undefined) supplierUpdate.business_type = s(input.businessType);
+    if (input.employees !== undefined) supplierUpdate.employees = s(input.employees);
     const { error: supplierError } = await client.from("suppliers").update(supplierUpdate).eq("user_id", profile.id);
     if (supplierError) throw toApiError(supplierError);
   }

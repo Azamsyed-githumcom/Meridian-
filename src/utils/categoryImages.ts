@@ -123,4 +123,54 @@ export const categoryImageMeta: Record<string, CategoryImageMeta> = {
     avifSrcSet:
       "/images/categories/drilling-feed-system-components-480.avif 480w, /images/categories/drilling-feed-system-components-659.avif 659w",
   },
+  "air-intake-turbocharging": {
+    src: "/images/categories/engine-components-1000.webp",
+    width: 1000,
+    height: 1000,
+    webpSrcSet:
+      "/images/categories/engine-components-480.webp 480w, /images/categories/engine-components-1000.webp 1000w",
+    avifSrcSet:
+      "/images/categories/engine-components-480.avif 480w, /images/categories/engine-components-1000.avif 1000w",
+  },
+  "exhaust-aftertreatment": {
+    src: "/images/categories/engine-components-1000.webp",
+    width: 1000,
+    height: 1000,
+    webpSrcSet:
+      "/images/categories/engine-components-480.webp 480w, /images/categories/engine-components-1000.webp 1000w",
+    avifSrcSet:
+      "/images/categories/engine-components-480.avif 480w, /images/categories/engine-components-1000.avif 1000w",
+  },
+  "filters-maintenance": {
+    src: "/images/categories/engine-components-1000.webp",
+    width: 1000,
+    height: 1000,
+    webpSrcSet:
+      "/images/categories/engine-components-480.webp 480w, /images/categories/engine-components-1000.webp 1000w",
+    avifSrcSet:
+      "/images/categories/engine-components-480.avif 480w, /images/categories/engine-components-1000.avif 1000w",
+  },
+  "air-systems-brake-components": {
+    src: "/images/categories/brake-components-400.webp",
+    width: 400,
+    height: 400,
+    webpSrcSet: "/images/categories/brake-components-400.webp 400w",
+    avifSrcSet: "/images/categories/brake-components-400.avif 400w",
+  },
+  "hvac-climate-control": {
+    src: "/images/categories/cooling-system-components-1200.webp",
+    width: 1200,
+    height: 1200,
+    webpSrcSet:
+      "/images/categories/cooling-system-components-480.webp 480w, /images/categories/cooling-system-components-960.webp 960w, /images/categories/cooling-system-components-1200.webp 1200w",
+    avifSrcSet:
+      "/images/categories/cooling-system-components-480.avif 480w, /images/categories/cooling-system-components-960.avif 960w, /images/categories/cooling-system-components-1200.avif 1200w",
+  },
+  "cab-body-components": {
+    src: "/images/categories/suspension-steering-600.webp",
+    width: 600,
+    height: 600,
+    webpSrcSet: "/images/categories/suspension-steering-600.webp 600w",
+    avifSrcSet: "/images/categories/suspension-steering-600.avif 600w",
+  },
 };

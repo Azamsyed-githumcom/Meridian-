@@ -23,19 +23,20 @@ const productImage = (product: Product | Parameters<typeof isCataloguePartProduc
     ? product.image ?? catalogueCategoryBySlug(product.categorySlug)?.image ?? null
     : parseJson<string[]>(product.images, [])[0] ?? null;
 
+const productHasPrice = (product: Product | Parameters<typeof isCataloguePartProduct>[0]) =>
+  typeof product.price === "number" && product.price > 0;
+const productPrice = (product: Product | Parameters<typeof isCataloguePartProduct>[0]) =>
+  typeof product.price === "number" ? product.price : 0;
+const productCurrency = (product: Product | Parameters<typeof isCataloguePartProduct>[0]) =>
+  product.currency ?? "USD";
+
 export function CartPage() {
   const { items, count, remove, setQuantity } = useCart();
-  const allPriced = items.length > 0 && items.every(({ product }) =>
-    !isCataloguePartProduct(product) && product.price > 0);
+  const allPriced = items.length > 0 && items.every(({ product }) => productHasPrice(product));
   const pricedTotal = items.reduce((total, { product, quantity }) =>
-    isCataloguePartProduct(product) || product.price <= 0
-      ? total
-      : total + product.price * quantity, 0);
-  const firstPricedItem = items.find(({ product }) =>
-    !isCataloguePartProduct(product) && product.price > 0);
-  const currency = firstPricedItem && !isCataloguePartProduct(firstPricedItem.product)
-    ? firstPricedItem.product.currency
-    : "CAD";
+    productHasPrice(product) ? total + productPrice(product) * quantity : total, 0);
+  const firstPricedItem = items.find(({ product }) => productHasPrice(product));
+  const currency = firstPricedItem ? productCurrency(firstPricedItem.product) : "USD";
 
   return (
     <div className="cart-v2">
@@ -81,7 +82,7 @@ export function CartPage() {
                 {items.map(({ product, quantity }) => {
                   const isCataloguePart = isCataloguePartProduct(product);
                   const image = productImage(product);
-                  const lineTotal = !isCataloguePart && product.price > 0 ? product.price * quantity : null;
+                  const lineTotal = productHasPrice(product) ? productPrice(product) * quantity : null;
                   const stockLabel = isCataloguePart
                     ? product.availability ?? ""
                     : availabilityLabel(product.availability);
@@ -127,8 +128,8 @@ export function CartPage() {
 
                       <div className="cart-v2__price">
                         <span className="cart-v2__label">Subtotal</span>
-                        <strong>{lineTotal !== null && !isCataloguePart ? formatPrice(lineTotal, product.currency) : "Price on request"}</strong>
-                        <small>{!isCataloguePart && product.price > 0 ? `${formatPrice(product.price, product.currency)} each` : "Confirmed by specialist"}</small>
+                        <strong>{lineTotal !== null ? formatPrice(lineTotal, productCurrency(product)) : "Price on request"}</strong>
+                        <small>{lineTotal !== null ? `${formatPrice(productPrice(product), productCurrency(product))} each` : "Confirmed by specialist"}</small>
                       </div>
                     </article>
                   );

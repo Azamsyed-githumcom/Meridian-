@@ -1387,6 +1387,8 @@ a.sd-kpi:hover .sd-kpi-arrow { transform: translate(2px, -2px); opacity: 1; colo
   font-weight: 600;
 }
 .sd-form-cancel:hover { color: var(--sd-orange, #f4740c); text-decoration: underline; text-underline-offset: 3px; }
+.sd-category-load { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+.sd-error-text { color: #b42318; font-size: 0.7rem; line-height: 1.4; }
 
 /* ---------- Modal, toast, skeleton, empty ------------------------------- */
 

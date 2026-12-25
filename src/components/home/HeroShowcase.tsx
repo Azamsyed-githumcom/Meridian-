@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { productCategories } from "../../utils/siteData.js";
+import { useCatalogueCategories } from "../../hooks/catalogueCategories.js";
 import { ArrowLeft, ArrowRight, PauseIcon, PlayIcon } from "../Icons.js";
 
 type SlideLayout = "collage" | "feature" | "duo";
@@ -23,7 +23,6 @@ type Slide = {
 };
 
 const AUTOPLAY_MS = 5000;
-const stripCategories = productCategories.slice(0, 5);
 
 const slides: Slide[] = [
   {
@@ -166,6 +165,7 @@ function SlideArt({ slide, eager }: { slide: Slide; eager: boolean }) {
 }
 
 function CategoryStrip() {
+  const stripCategories = useCatalogueCategories().slice(0, 5);
   return (
     <nav className="ns-catbar" aria-label="Parts categories">
       <div className="ns-catbar__viewport">

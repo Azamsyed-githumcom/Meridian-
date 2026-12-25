@@ -1,21 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CatalogueBrandFilter } from "@/components/CatalogueBrandFilter.js";
 import { CatalogueProductCard } from "@/components/CatalogueProductCard.js";
 import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CtaBand, SectionHead, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight } from "@/components/Icons.js";
-import { productCategories } from "@/utils/siteData.js";
+import type { ProductCategory } from "@/utils/siteData.js";
 import { categoryImageMeta } from "@/utils/categoryImages.js";
 import {
+  catalogueBrandMatches,
   catalogueBrandOptions,
   cataloguePartMatchesSearch,
-  loadCatalogue,
-  mergeDynamicCatalogueParts,
+  loadCatalogueSnapshot,
   type CataloguePart,
 } from "@/utils/catalogue.js";
-import { api } from "@/utils/api.js";
-import type { Product } from "@/utils/types.js";
 
 const INITIAL_PRODUCT_COUNT = 70;
 const PRODUCT_BATCH_SIZE = 70;
@@ -24,20 +22,20 @@ export function CategoryPage() {
   const { categorySlug } = useParams<{ categorySlug: string }>();
   const [params, setParams] = useSearchParams();
   const [parts, setParts] = useState<CataloguePart[] | null>(null);
+  const [categories, setCategories] = useState<ProductCategory[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [displayedCount, setDisplayedCount] = useState(INITIAL_PRODUCT_COUNT);
 
   useEffect(() => {
     let active = true;
     setParts(null);
+    setCategories(null);
     setFailed(false);
-    Promise.all([
-      loadCatalogue(),
-      api.get<{ products: Product[] }>("/marketplace").catch(() => ({ products: [] })),
-    ])
-      .then(([catalogue, dynamic]) => {
+    loadCatalogueSnapshot()
+      .then((snapshot) => {
         if (!active) return;
-        setParts(mergeDynamicCatalogueParts(catalogue, dynamic.products));
+        setParts(snapshot.parts);
+        setCategories(snapshot.displayCategories);
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -54,7 +52,7 @@ export function CategoryPage() {
     setDisplayedCount(INITIAL_PRODUCT_COUNT);
   }, [q, manufacturer, categorySlug]);
 
-  const category = productCategories.find((item) => item.slug === categorySlug);
+  const category = categories?.find((item) => item.slug === categorySlug);
   const allProducts = useMemo(
     () => (parts ?? []).filter((part) => part.categorySlug === categorySlug),
     [parts, categorySlug],
@@ -63,22 +61,11 @@ export function CategoryPage() {
   const matches = useMemo(() => {
     return allProducts
       .filter((part) => (!q || cataloguePartMatchesSearch(part, q))
-        && (!manufacturer || part.manufacturer === manufacturer));
+        && catalogueBrandMatches(part, manufacturer));
   }, [allProducts, q, manufacturer]);
   const visibleParts = matches.slice(0, displayedCount);
 
-  if (!category) {
-    return (
-      <div className="ns-container pg-notfound">
-        <span className="ns-eyebrow"><span />Category</span>
-        <h1>Category not found.</h1>
-        <p>The category you are looking for does not exist. Browse all products or choose a category below.</p>
-        <Link to="/products" className="ns-btn ns-btn--primary">View all categories <ArrowRight /></Link>
-      </div>
-    );
-  }
-
-  if (!parts) {
+  if (!parts || !categories) {
     if (failed) {
       return (
         <div className="ns-container pg-notfound">
@@ -100,6 +87,17 @@ export function CategoryPage() {
             <div className="loading-line short" />
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!category) {
+    return (
+      <div className="ns-container pg-notfound">
+        <span className="ns-eyebrow"><span />Category</span>
+        <h1>Category not found.</h1>
+        <p>The category you are looking for does not exist. Browse all products or choose a category below.</p>
+        <Link to="/products" className="ns-btn ns-btn--primary">View all categories <ArrowRight /></Link>
       </div>
     );
   }

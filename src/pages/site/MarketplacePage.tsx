@@ -6,14 +6,12 @@ import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CtaBand, SiteHero } from "@/components/site/PageKit.js";
 import { ArrowRight } from "@/components/Icons.js";
 import {
+  catalogueBrandMatches,
   catalogueBrandOptions,
   cataloguePartMatchesSearch,
   loadCatalogue,
-  mergeDynamicCatalogueParts,
   type CataloguePart,
 } from "@/utils/catalogue.js";
-import { api } from "@/utils/api.js";
-import type { Product } from "@/utils/types.js";
 
 const INITIAL_PRODUCT_COUNT = 70;
 const PRODUCT_BATCH_SIZE = 70;
@@ -42,13 +40,10 @@ export function MarketplacePage() {
     let active = true;
     setLoading(true);
     setFailed(false);
-    Promise.all([
-      loadCatalogue(),
-      api.get<{ products: Product[] }>("/marketplace").catch(() => ({ products: [] })),
-    ])
-      .then(([catalogue, dynamic]) => {
+    loadCatalogue()
+      .then((catalogue) => {
         if (!active) return;
-        setProducts(mergeDynamicCatalogueParts(catalogue, dynamic.products));
+        setProducts(catalogue);
         setLoading(false);
       })
       .catch((error) => {
@@ -65,7 +60,7 @@ export function MarketplacePage() {
   const matches = useMemo(() => {
     return products
       .filter((item) => (!q || cataloguePartMatchesSearch(item, q))
-        && (!manufacturer || item.manufacturer === manufacturer));
+        && catalogueBrandMatches(item, manufacturer));
   }, [products, q, manufacturer]);
 
   const visibleProducts = matches.slice(0, displayedCount);

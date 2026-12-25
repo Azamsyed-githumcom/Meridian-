@@ -4,10 +4,9 @@ import { CatalogueProductCard } from "../../components/CatalogueProductCard.js";
 import { CategoryPicture } from "../../components/CategoryPicture.js";
 import { Reveal, StatCounter } from "../../components/Reveal.js";
 import { HeroShowcase } from "../../components/home/HeroShowcase.js";
-import { productCategories, companyStats } from "../../utils/siteData.js";
-import { loadCatalogue, mergeDynamicCatalogueParts, type CataloguePart } from "../../utils/catalogue.js";
-import { api } from "../../utils/api.js";
-import type { Product } from "../../utils/types.js";
+import { companyStats } from "../../utils/siteData.js";
+import { loadCatalogue, type CataloguePart } from "../../utils/catalogue.js";
+import { useCatalogueCategories } from "../../hooks/catalogueCategories.js";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -126,15 +125,13 @@ export function HomePage() {
   const [deleting, setDeleting] = useState(false);
   const [catalogueParts, setCatalogueParts] = useState<CataloguePart[] | null>(null);
   const [homeFailed, setHomeFailed] = useState(false);
+  const categoryCards = useCatalogueCategories();
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      loadCatalogue(),
-      api.get<{ products: Product[] }>("/marketplace").catch(() => ({ products: [] })),
-    ])
-      .then(([catalogue, dynamic]) => {
-        if (active) setCatalogueParts(mergeDynamicCatalogueParts(catalogue, dynamic.products));
+    loadCatalogue()
+      .then((catalogue) => {
+        if (active) setCatalogueParts(catalogue);
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -156,7 +153,6 @@ export function HomePage() {
     return () => window.clearTimeout(timer);
   }, [deleting, typedWord, wordIndex]);
   const products = catalogueParts ?? [];
-  const categoryCards = productCategories;
   const filteredProducts = useMemo(() => {
     if (activeProductCategory !== "all") {
       return products.filter((product) => product.categorySlug === activeProductCategory);
@@ -219,7 +215,7 @@ export function HomePage() {
             <h2 className="ns-h2">Built for the<br /><em>whole machine.</em></h2>
           </Reveal>
           <Reveal variant="up" delay={140} className="ns-sec-head__aside">
-            <p className="ns-lead">Browse the supplied industrial parts catalogue across its 14 product categories.</p>
+            <p className="ns-lead">Browse the parts catalogue across dedicated equipment and vehicle system categories.</p>
             <Link to="/products" className="ns-link">Browse all categories <ArrowRight /></Link>
           </Reveal>
         </div>

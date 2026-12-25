@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, MailIcon, PhoneIcon } from "./Icons.js";
-import { companyInfo, productCategories } from "@/utils/siteData.js";
+import { companyInfo } from "@/utils/siteData.js";
+import { useCatalogueCategories } from "@/hooks/catalogueCategories.js";
 import { BrandLogo } from "./BrandLogo.js";
 
 const companyLinks = [
@@ -14,6 +15,7 @@ const companyLinks = [
 ];
 
 export function SiteFooter() {
+  const categories = useCatalogueCategories();
   return (
     <footer className="ns-footer ns-footer--compact">
       <div className="ns-footer__inner">
@@ -38,7 +40,7 @@ export function SiteFooter() {
           <nav className="ns-footer__col" aria-label="Product categories">
             <h4>Parts</h4>
             <ul>
-              {productCategories.map((category) => (
+              {categories.map((category) => (
                 <li key={category.slug}>
                   <Link to={`/products/category/${category.slug}`}>{category.name}</Link>
                 </li>

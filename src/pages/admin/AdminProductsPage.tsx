@@ -73,7 +73,10 @@ export function AdminProductsPage() {
       <section className="ad-card">
         <div className="ad-card-head ad-card-head-center">
           <div><h2>Products</h2><p>{data?.products?.length ?? 0} products in current view.</p></div>
-          <label className="sd-search"><SearchIcon className="sd-icon" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products, supplier, category..." /></label>
+          <div className="ad-card-actions">
+            <Link to="/admin/products/new" className="ad-btn ad-btn-primary">Add Product</Link>
+            <label className="sd-search"><SearchIcon className="sd-icon" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products, supplier, category..." /></label>
+          </div>
         </div>
         <div className="sd-tabs sd-tabs-wrap ad-tabs">
           {TABS.map((tab) => <button key={tab} type="button" className={status === tab ? "active" : ""} onClick={() => setStatus(tab)}>{tab === "ALL" ? "All" : tab.charAt(0) + tab.slice(1).toLowerCase()} <span className="sd-tab-count">{data?.counts?.[tab] ?? 0}</span></button>)}
@@ -115,7 +118,7 @@ export function AdminProductsPage() {
             <label className="sd-field"><span>Price (CAD)</span><input type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
             <label className="sd-field"><span>MOQ</span><input type="number" min="1" value={form.moq} onChange={(e) => setForm({ ...form, moq: e.target.value })} required /></label>
             <label className="sd-field"><span>Lead time</span><input value={form.leadTime} onChange={(e) => setForm({ ...form, leadTime: e.target.value })} /></label>
-            <label className="sd-field"><span>Category</span><select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label className="sd-field"><span>Category</span><select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>{categories.filter((c) => c.isActive !== false || c.id === form.categoryId).map((c) => <option key={c.id} value={c.id}>{c.name}{c.isActive === false ? " (inactive)" : ""}</option>)}</select></label>
             <label className="sd-field"><span>Status</span><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}><option value="APPROVED">Approved</option><option value="PENDING">Pending</option><option value="REJECTED">Rejected</option><option value="DRAFT">Draft</option></select></label>
             <label className="sd-field"><span>Availability</span><select value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })}><option value="IN_STOCK">In stock</option><option value="LIMITED">Limited</option><option value="ON_REQUEST">On request</option></select></label>
             <label className="sd-field" style={{ alignContent: "end" }}><span style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> Featured product</span></label>

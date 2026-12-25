@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/auth.js";
 import { useCart } from "@/hooks/cart.js";
 import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { api } from "@/utils/api.js";
 import { companyInfo, siteNav } from "@/utils/siteData.js";
+import { useCatalogueCategories } from "@/hooks/catalogueCategories.js";
 import { BrandLogo } from "./BrandLogo.js";
 import { AccountMenu } from "./AccountMenu.js";
 import {
@@ -25,6 +26,20 @@ export function SiteHeader() {
   const navigate = useNavigate();
   const location = useLocation();
   const { count } = useCart();
+  const categories = useCatalogueCategories();
+  const navItems = useMemo(() => siteNav.map((item) => item.label === "Products"
+    ? {
+        ...item,
+        children: [
+          ...categories.map((category) => ({
+            label: category.name,
+            to: `/products/category/${category.slug}`,
+            description: category.tags.join(" · "),
+          })),
+          { label: "All products", to: "/products/all", description: "Search the full catalogue" },
+        ],
+      }
+    : item), [categories]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -175,8 +190,8 @@ export function SiteHeader() {
           <span className="ns-header__sep" aria-hidden="true" />
 
           <nav className="ns-nav" aria-label="Primary navigation">
-            {siteNav.map((item) => (
-              <div className="ns-navitem" key={item.label}>
+            {navItems.map((item) => (
+              <div className={`ns-navitem${item.label === "Products" ? " ns-navitem--wide" : ""}`} key={item.label}>
                 <NavLink
                   to={item.to}
                   end={item.to === "/"}
@@ -188,7 +203,11 @@ export function SiteHeader() {
                 {item.children && (
                   <div className={`ns-dropdown ${item.label === "Products" ? "ns-dropdown--wide" : ""}`}>
                     {item.children.map((child) => (
-                      <Link key={child.to} to={child.to} className="ns-dropdown__item">
+                      <Link
+                        key={child.to}
+                        to={child.to}
+                        className={`ns-dropdown__item${child.to === "/products/all" ? " ns-dropdown__item--all" : ""}`}
+                      >
                         <span className="ns-dropdown__label">{child.label}</span>
                         {child.description && <span className="ns-dropdown__desc">{child.description}</span>}
                       </Link>
@@ -230,7 +249,7 @@ export function SiteHeader() {
 
         <div className={`ns-mobile ${menuOpen ? "is-open" : ""}`} aria-hidden={!menuOpen}>
           <div className="ns-mobile__inner">
-            {siteNav.map((item) => (
+            {navItems.map((item) => (
               <div className="ns-mobile__group" key={item.label}>
                 <div className="ns-mobile__row">
                   <Link

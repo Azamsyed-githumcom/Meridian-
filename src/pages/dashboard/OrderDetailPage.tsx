@@ -8,12 +8,12 @@ import { formatDateTime, formatPrice } from "@/utils/utils.js";
 import type { OrderStatus, SupplierOrder } from "@/utils/types.js";
 
 const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
-  PENDING: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["PROCESSING", "CANCELLED"],
-  PROCESSING: ["SHIPPED", "CANCELLED"],
+  PENDING: ["CONFIRMED"],
+  CONFIRMED: ["PROCESSING"],
+  PROCESSING: ["SHIPPED"],
   SHIPPED: ["DELIVERED"],
   DELIVERED: [],
-  CANCELLED: ["PENDING"],
+  CANCELLED: [],
 };
 
 export function OrderDetailPage() {

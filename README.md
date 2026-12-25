@@ -9,13 +9,33 @@ npm install
 npm run dev
 ```
 
-## Deploy to Netlify
+## Build and run
 
-Use `npm run build` as the build command and `dist` as the publish directory. The `public/_redirects` rule is copied into the build output and serves the React app for direct requests to client-side routes, so refreshing a nested page does not return Netlify's 404 page.
+```bash
+npm run build
+npm test
+```
+
+### Hostinger Node.js deployment
+
+The production runtime is a Node.js server (`npm start` / `node server/index.mjs`) that serves `dist`, the published catalogue snapshot, private product-image redirects, and the optional protected catalogue-regeneration endpoint. Configure the Hostinger Node.js application to run `npm install`, `npm run build`, and `npm start` on a port provided through `PORT`.
+
+Required server-only environment variables:
+
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (never expose these to browser code)
+- `SUPABASE_PRODUCT_IMAGES_BUCKET` (defaults to `product-images`)
+- `CATALOGUE_STORAGE_DIR` pointing to a persistent writable directory outside the deployment artifact when possible (default `storage/catalogue`)
+- `CATALOGUE_ADMIN_TOKEN` only if the manual `POST /api/internal/catalogue/regenerate` endpoint should be enabled
+
+The server starts a background catalogue worker by default (`ENABLE_CATALOGUE_WORKER=true`). It polls the Supabase outbox table and publishes immutable snapshot versions atomically to `manifest.json` and `versions/<revision>.json`, with last-known-good recovery and a periodic max-age refresh (`CATALOGUE_MAX_AGE_SECONDS`). If the Node host does not keep background workers or persistent filesystem storage, enable the worker only after confirming Hostinger plan support; the browser safely falls back to the static catalogue files while a snapshot is unavailable.
+
+Catalogue environment variables and safe defaults are listed in `.env.example`. Run `npm run test:catalogue` to execute server snapshot, recovery, worker, media-security, and HTTP tests.
 
 ## Data and authentication
 
-The public parts catalogue is a static dataset generated from the client's workbook and served from `public/catalogue/products.json`. Public category navigation and pages use the 14 catalogue categories in `src/utils/siteData.ts`. The existing API-backed admin and supplier product-management workflows remain separate and unchanged; the supplier directory and account features continue to use the API through `src/utils/api.ts`.
+The public parts catalogue is a static dataset generated from the client's workbook and served from `public/catalogue/products.json` (plus `public/catalogue/client-inventory.json`). The Node snapshot pipeline merges both static sources without modifying or deleting them, adds eligible published database products, and excludes pending, unpublished, inactive-category and inactive-supplier records. Public pages load the published snapshot first and only fall back to the merged static files when no snapshot is available.
+
+Apply pending additive migrations in order, including `supabase/migrations/012_catalogue_publication_and_snapshots.sql`, before enabling the catalogue worker. Existing API-backed admin, supplier, buyer and quotation workflows remain separate.
 
 To regenerate the static parts dataset from the source workbook on Windows:
 

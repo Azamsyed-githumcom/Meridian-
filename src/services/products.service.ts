@@ -111,10 +111,18 @@ function validateRequired(data: Payload, current?: Row) {
   if (Object.keys(errors).length) throw validationError(errors);
 }
 
-async function assertCategory(categoryId: string) {
+async function assertCategory(
+  categoryId: string,
+  options: { currentId?: string; allowInactiveUnchanged?: boolean } = {},
+) {
   if (!categoryId) return;
   const categories = await fetchCategories();
-  if (!categories.map.has(categoryId)) throw validationError({ categoryId: ["Select a valid category."] });
+  const category = categories.map.get(categoryId);
+  if (!category) throw validationError({ categoryId: ["Select a valid category."] });
+  if (category.isActive === false
+    && !(options.allowInactiveUnchanged && options.currentId === categoryId)) {
+    throw validationError({ categoryId: ["Select an active category."] });
+  }
 }
 
 async function attachProductMedia(productId: string, data: Payload, files: File[]) {
@@ -180,6 +188,7 @@ export async function getPublicProducts(params: URLSearchParams) {
   const { raw, ctx } = await fetchProductContext();
   const visibleRows = raw.filter((row) => {
     if (s(row.status).toUpperCase() !== "APPROVED" || !b(row.is_published)) return false;
+    if (ctx.categories.get(s(row.category_id))?.isActive === false) return false;
     const supplierId = s(row.supplier_id);
     if (!supplierId) return true;
     const profile = ctx.profiles.get(supplierId);
@@ -223,7 +232,9 @@ export async function getPublicProducts(params: URLSearchParams) {
 
 export async function getHomeProducts() {
   const { raw, ctx } = await fetchProductContext();
-  const visibleRows = raw.filter((row) => s(row.status).toUpperCase() === "APPROVED" && b(row.is_published) && (!s(row.supplier_id) || b(ctx.profiles.get(s(row.supplier_id))?.active, true)));
+  const visibleRows = raw.filter((row) => s(row.status).toUpperCase() === "APPROVED" && b(row.is_published)
+    && ctx.categories.get(s(row.category_id))?.isActive !== false
+    && (!s(row.supplier_id) || b(ctx.profiles.get(s(row.supplier_id))?.active, true)));
   const products = visibleRows.map((row) => mapProduct(row, ctx)).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8);
   const { rows, map } = await fetchCategories();
   const categories = rows.map((row) => mapCategory(row, (map.get(s(row.id))?._count?.products) ?? 0));
@@ -240,7 +251,9 @@ export async function getHomeProducts() {
 export async function getAllPublicProducts() {
   const { raw, ctx } = await fetchProductContext();
   const products = raw
-    .filter((row) => s(row.status).toUpperCase() === "APPROVED" && b(row.is_published))
+    .filter((row) => s(row.status).toUpperCase() === "APPROVED" && b(row.is_published)
+      && ctx.categories.get(s(row.category_id))?.isActive !== false
+      && (!s(row.supplier_id) || b(ctx.profiles.get(s(row.supplier_id))?.active, true)))
     .map((row) => mapProduct(row, ctx))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const { rows, map } = await fetchCategories();
@@ -260,7 +273,9 @@ export async function getProductDetail(token: string) {
   const role = s(profile?.role).toUpperCase();
   const isOwner = Boolean(profile && s(row.supplier_id) === s(profile.id));
   const isAdmin = role === "ADMIN";
-  const isPublic = s(row.status).toUpperCase() === "APPROVED" && b(row.is_published);
+  const isPublic = s(row.status).toUpperCase() === "APPROVED" && b(row.is_published)
+    && ctx.categories.get(s(row.category_id))?.isActive !== false
+    && (!s(row.supplier_id) || b(ctx.profiles.get(s(row.supplier_id))?.active, true));
   if (!isPublic && !isOwner && !isAdmin) throw new ApiError("Product not found.", 404);
   const product = mapProduct(row, ctx);
   if (isPublic) {
@@ -332,7 +347,10 @@ export async function updateSupplierProduct(productId: string, value: unknown) {
 
   const fields = productFields(data, current as Row);
   if (!s(fields.name as string)) throw validationError({ name: ["Product name is required."] });
-  await assertCategory(s(fields.category_id));
+  await assertCategory(s(fields.category_id), {
+    currentId: s((current as Row).category_id),
+    allowInactiveUnchanged: true,
+  });
   if (nextStatus === "PENDING") validateRequired(data, current as Row);
 
   const hasSpecs = data.specLabel !== undefined || data.specValue !== undefined || data.specifications !== undefined;
@@ -391,7 +409,9 @@ export async function createAdminProduct(value: unknown) {
   const supplier = await requireSupabase().from("profiles").select("*").eq("id", supplierId).eq("role", "SUPPLIER").maybeSingle();
   if (supplier.error) throw toApiError(supplier.error);
   if (!supplier.data) throw validationError({ supplierId: ["Select a valid supplier."] });
-  const product = await createProductRecord(profile, data, files, { status: "APPROVED", supplierId });
+  if (!b((supplier.data as Row).active, true)) throw validationError({ supplierId: ["Select an active supplier."] });
+  const action = s(data.action).toLowerCase();
+  const product = await createProductRecord(profile, data, files, { status: action === "draft" ? "DRAFT" : "APPROVED", supplierId });
   return { status: "ok", product };
 }
 
@@ -403,9 +423,12 @@ export async function updateAdminProduct(productId: string, data: Payload) {
   if (!current) throw new ApiError("Product not found.", 404);
   const fields = productFields(data, current as Row);
   if (!s(fields.name as string)) throw validationError({ name: ["Product name is required."] });
-  await assertCategory(s(fields.category_id));
   const requestedStatus = s(data.status, s((current as Row).status)).toUpperCase();
   if (!["DRAFT", "PENDING", "APPROVED", "REJECTED"].includes(requestedStatus)) throw validationError({ status: ["Select a valid status."] });
+  await assertCategory(s(fields.category_id), {
+    currentId: s((current as Row).category_id),
+    allowInactiveUnchanged: requestedStatus !== "APPROVED",
+  });
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = {
     ...fields,

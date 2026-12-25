@@ -50,19 +50,27 @@ export function AccountPage() {
   const { user } = useAuth();
   const { items, count, has, add } = useCart();
   const [data, setData] = useState<BuyerOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setError(null);
     api
       .get<BuyerOverview>("/buyer/overview")
       .then((next) => {
         if (alive) setData(next);
       })
-      .catch(console.error);
+      .catch((err) => {
+        console.error(err);
+        if (alive) {
+          setError(err instanceof Error ? err.message : "We could not load your dashboard overview. Please try again.");
+        }
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [reloadKey]);
 
   if (!user) return null;
 
@@ -124,7 +132,18 @@ export function AccountPage() {
         </aside>
       </header>
 
-      {!data ? (
+      {error ? (
+        <div className="bd-alert bd-alert--error" role="alert">
+          <span>{error}</span>{" "}
+          <button
+            type="button"
+            className="bd-btn bd-btn--outline bd-btn--sm"
+            onClick={() => setReloadKey((k) => k + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
         <BuyerLoading rows={4} />
       ) : (
         <>

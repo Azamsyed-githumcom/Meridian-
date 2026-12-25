@@ -177,13 +177,13 @@ export function BuyerSavedPage() {
           <section className="bd-saved-ideas">
             <h2>Not sure where to start?</h2>
             <div className="bd-saved-ideas__grid">
-              <Link to="/products/category/hydraulics" className="bd-idea">
+              <Link to="/products/category/hydraulic-components" className="bd-idea">
                 <span>01</span>
                 <strong>Hydraulics</strong>
                 <small>Pumps, motors, valves and seals</small>
                 <ArrowUpRight className="icon-16" />
               </Link>
-              <Link to="/products/category/undercarriage" className="bd-idea">
+              <Link to="/products/category/undercarriage-track-components" className="bd-idea">
                 <span>02</span>
                 <strong>Undercarriage</strong>
                 <small>Tracks, rollers, idlers and chains</small>

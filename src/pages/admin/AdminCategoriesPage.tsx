@@ -7,12 +7,12 @@ import { ArrowUpRight, CompassIcon } from "../../components/Icons.js";
 import type { Category } from "@/utils/types.js";
 
 type CategoryRow = Category & { _count: { products: number } };
-type Form = { name: string; slug: string; description: string; imageUrl: string; position: string };
+type Form = { name: string; slug: string; description: string; imageUrl: string; position: string; isActive: boolean };
 
 export function AdminCategoriesPage() {
   const [categories, setCategories] = useState<CategoryRow[] | null>(null);
   const [editing, setEditing] = useState<CategoryRow | null>(null);
-  const [form, setForm] = useState<Form>({ name: "", slug: "", description: "", imageUrl: "", position: "0" });
+  const [form, setForm] = useState<Form>({ name: "", slug: "", description: "", imageUrl: "", position: "0", isActive: true });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
@@ -24,7 +24,39 @@ export function AdminCategoriesPage() {
   useEffect(load, [load]);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 3200); return () => window.clearTimeout(t); }, [toast]);
 
-  const openEdit = (cat: CategoryRow) => { setEditing(cat); setForm({ name: cat.name, slug: cat.slug, description: cat.description ?? "", imageUrl: cat.imageUrl ?? "", position: String(cat.position ?? 0) }); };
+  const openEdit = (cat: CategoryRow) => { setEditing(cat); setForm({ name: cat.name, slug: cat.slug, description: cat.description ?? "", imageUrl: cat.imageUrl ?? "", position: String(cat.position ?? 0), isActive: cat.isActive !== false }); };
+  const toggleActive = async (cat: CategoryRow) => {
+    setBusy(cat.id);
+    try {
+      const nextActive = cat.isActive === false;
+      await api.patch(`/admin/categories/${cat.id}`, { isActive: nextActive });
+      setToast({ message: nextActive ? "Category activated." : "Category deactivated and hidden from the public catalogue.", tone: "success" });
+      load();
+    } catch (err) {
+      setToast({ message: err instanceof ApiError ? err.message : "Could not update category status.", tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const move = async (cat: CategoryRow, direction: -1 | 1) => {
+    const list = categories ?? [];
+    const index = list.findIndex((item) => item.id === cat.id);
+    const target = list[index + direction];
+    if (!target) return;
+    setBusy(cat.id);
+    try {
+      await Promise.all([
+        api.patch(`/admin/categories/${cat.id}`, { position: target.position }),
+        api.patch(`/admin/categories/${target.id}`, { position: cat.position }),
+      ]);
+      setToast({ message: "Category order updated.", tone: "success" });
+      load();
+    } catch (err) {
+      setToast({ message: err instanceof ApiError ? err.message : "Could not reorder categories.", tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  };
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
@@ -75,7 +107,7 @@ export function AdminCategoriesPage() {
                           </span>
                           <span className="ad-product-copy">
                             <strong>{cat.name}</strong>
-                            <small>/{cat.slug}</small>
+                            <small>/{cat.slug} · {cat.isActive === false ? "Inactive" : "Active"}</small>
                           </span>
                         </div>
                       </td>
@@ -85,7 +117,10 @@ export function AdminCategoriesPage() {
                         <div className="ad-actions">
                           <Link to={`/products/category/${cat.slug}`} className="ad-row-link" aria-label={`View ${cat.name}`} target="_blank"><ArrowUpRight className="icon-14" /></Link>
                           <button type="button" className="ad-btn ad-btn-sm" onClick={() => openEdit(cat)}>Edit</button>
-                          <button type="button" className="ad-btn ad-btn-sm ad-btn-danger-outline" disabled={busy === cat.id} onClick={() => remove(cat)}>{busy === cat.id ? "Deleting..." : "Delete"}</button>
+                          <button type="button" className="ad-btn ad-btn-sm" disabled={busy === cat.id} onClick={() => toggleActive(cat)}>{cat.isActive === false ? "Activate" : "Deactivate"}</button>
+                          <button type="button" className="ad-btn ad-btn-sm" disabled={busy === cat.id || categories[0]?.id === cat.id} onClick={() => move(cat, -1)} aria-label={`Move ${cat.name} up`}>↑</button>
+                          <button type="button" className="ad-btn ad-btn-sm" disabled={busy === cat.id || categories[categories.length - 1]?.id === cat.id} onClick={() => move(cat, 1)} aria-label={`Move ${cat.name} down`}>↓</button>
+                          <button type="button" className="ad-btn ad-btn-sm ad-btn-danger-outline" disabled={busy === cat.id} onClick={() => remove(cat)}>{busy === cat.id ? "Working..." : "Delete"}</button>
                         </div>
                       </td>
                     </tr>
@@ -113,6 +148,7 @@ export function AdminCategoriesPage() {
             <label className="sd-field sd-field-full"><span>Description</span><textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required /></label>
             <label className="sd-field sd-field-full"><span>Image URL</span><input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} required /></label>
             <label className="sd-field"><span>Position</span><input type="number" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} /></label>
+            <label className="sd-field" style={{ alignContent: "end" }}><span style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active in catalogue</span></label>
           </form>
         )}
       </Modal>

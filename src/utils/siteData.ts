@@ -63,6 +63,36 @@ export const productCategories: ProductCategory[] = [
     subcategories: ["Alternators", "Starting and electrical"],
   },
   {
+    slug: "air-intake-turbocharging",
+    name: "Air Intake & Turbocharging",
+    short: "Air Intake",
+    description: "Turbochargers, intake components and charge-air connections.",
+    image: "/images/categories/engine-components-1000.webp",
+    icon: EngineIcon,
+    tags: ["Turbochargers", "Intake", "Charge air"],
+    subcategories: ["Turbochargers and actuators", "Intake manifolds", "Charge-air hoses and piping"],
+  },
+  {
+    slug: "exhaust-aftertreatment",
+    name: "Exhaust & Aftertreatment",
+    short: "Exhaust",
+    description: "Exhaust, emissions and aftertreatment components for heavy equipment and fleets.",
+    image: "/images/categories/engine-components-1000.webp",
+    icon: EngineIcon,
+    tags: ["EGR", "DPF and SCR", "DEF dosing"],
+    subcategories: ["EGR coolers and valves", "DPF and SCR modules", "DEF dosing", "Mufflers and exhaust pipes"],
+  },
+  {
+    slug: "filters-maintenance",
+    name: "Filters & Maintenance",
+    short: "Filters",
+    description: "Filtration and service components for engine, fuel, coolant and hydraulic systems.",
+    image: "/images/categories/engine-components-1000.webp",
+    icon: WrenchIcon,
+    tags: ["Engine filters", "Fuel filters", "Service kits"],
+    subcategories: ["Engine and oil filters", "Fuel filters and separators", "Coolant and hydraulic filters", "Service kits"],
+  },
+  {
     slug: "bearings-bushings",
     name: "Bearings & Bushings",
     short: "Bearings",
@@ -123,6 +153,16 @@ export const productCategories: ProductCategory[] = [
     subcategories: ["Brake components"],
   },
   {
+    slug: "air-systems-brake-components",
+    name: "Air Systems & Brake Components",
+    short: "Air Systems",
+    description: "Air-brake, compressor, starter and pneumatic system components.",
+    image: "/images/categories/brake-components-400.webp",
+    icon: CogIcon,
+    tags: ["Air compressors", "Brake valves", "Air systems"],
+    subcategories: ["Air compressors and repair kits", "Air dryers and reservoirs", "Brake valves and chambers"],
+  },
+  {
     slug: "cooling-system-components",
     name: "Cooling System Components",
     short: "Cooling",
@@ -133,6 +173,16 @@ export const productCategories: ProductCategory[] = [
     subcategories: ["Cooling components"],
   },
   {
+    slug: "hvac-climate-control",
+    name: "HVAC & Climate Control",
+    short: "HVAC",
+    description: "Heating, ventilation and air-conditioning parts for equipment and commercial vehicles.",
+    image: "/images/categories/cooling-system-components-1200.webp",
+    icon: EngineIcon,
+    tags: ["A/C", "Heaters", "Blowers"],
+    subcategories: ["A/C compressors", "HVAC cores and blowers", "Heater valves and controls"],
+  },
+  {
     slug: "fuel-system-components",
     name: "Fuel System Components",
     short: "Fuel",
@@ -141,6 +191,16 @@ export const productCategories: ProductCategory[] = [
     icon: EngineIcon,
     tags: ["Fuel components"],
     subcategories: ["Fuel components"],
+  },
+  {
+    slug: "cab-body-components",
+    name: "Cab & Body Components",
+    short: "Cab & Body",
+    description: "Cab, body, door, glass, mirror and wiper components for working fleets.",
+    image: "/images/categories/suspension-steering-600.webp",
+    icon: TruckIcon,
+    tags: ["Cab and body", "Doors and glass", "Wipers and mirrors"],
+    subcategories: ["Cab doors and glass", "Panels and guards", "Wipers and mirrors", "Door actuators"],
   },
   {
     slug: "wheels-hubs-axles",
@@ -499,8 +559,8 @@ export const brands: Brand[] = [
 
 export const companyStats = [
   { value: 23, suffix: "+", label: "Years of experience" },
-  { value: 14, suffix: "", label: "Product categories" },
-  { value: 0, suffix: "", label: "Parts listed" },
+  { value: productCategories.length, suffix: "", label: "Product categories" },
+  { value: 3297, suffix: "", label: "Parts listed" },
   { value: 50, suffix: "+", label: "Global markets" },
 ];
 

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { CategoryPicture } from "./CategoryPicture.js";
 import { CartIcon, CogIcon } from "./Icons.js";
 import { useCart } from "@/hooks/cart.js";
+import { formatPrice } from "@/utils/utils.js";
 import {
   catalogueCategoryBySlug,
   partModelLabel,
@@ -17,6 +18,10 @@ export function CatalogueProductCard({ part }: { part: CataloguePart }) {
   const description = part.description !== part.name
     ? part.description
     : part.alternateDescriptions[0] ?? "";
+  const hasPrice = typeof part.price === "number" && part.price > 0;
+  const priceLabel = hasPrice
+    ? formatPrice(part.price as number, part.currency ?? "USD")
+    : "Price on request";
 
   return (
     <article className="catalogue-part-row">
@@ -56,14 +61,8 @@ export function CatalogueProductCard({ part }: { part: CataloguePart }) {
           <div><dt>Equipment / model</dt><dd>{partModelLabel(part.models)}</dd></div>
           {type && <div><dt>Type</dt><dd>{type}</dd></div>}
           {part.availability && <div><dt>Availability</dt><dd>{part.availability}</dd></div>}
+          <div><dt>Price</dt><dd>{priceLabel}</dd></div>
         </dl>
-        {part.specifications.length > 0 && (
-          <dl className="catalogue-part-row__specs">
-            {part.specifications.slice(0, 3).map((spec) => (
-              <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>
-            ))}
-          </dl>
-        )}
       </div>
 
       <div className="catalogue-part-row__actions">

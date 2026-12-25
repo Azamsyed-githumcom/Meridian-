@@ -5,6 +5,7 @@ import { CatalogueSearch } from "@/components/CatalogueSearch.js";
 import { CategoryPicture } from "@/components/CategoryPicture.js";
 import { ArrowRight, CartIcon, CogIcon } from "@/components/Icons.js";
 import { useCart } from "@/hooks/cart.js";
+import { formatPrice } from "@/utils/utils.js";
 import {
   catalogueCategoryBySlug,
   cataloguePartBySlug,
@@ -55,9 +56,13 @@ export function CatalogueProductPage({ slug }: { slug: string }) {
   }
 
   const category = catalogueCategoryBySlug(part.categorySlug);
-  const quoteHref = `/quote?part=${encodeURIComponent(part.partNumber)}&machine=${encodeURIComponent(part.models.join(", "))}`;
+  const quoteHref = `/quote?part=${encodeURIComponent(part.partNumber)}&product=${encodeURIComponent(part.productId ?? part.databaseId ?? part.id)}&machine=${encodeURIComponent(part.models.join(", "))}`;
   const partType = partTypeLabel(part.type);
   const inCart = has(part.id);
+  const hasPrice = typeof part.price === "number" && part.price > 0;
+  const priceLabel = hasPrice
+    ? `${formatPrice(part.price as number, part.currency ?? "USD")}${part.moq ? ` (MOQ ${part.moq}${part.origin ? ` · ${part.origin}` : ""})` : ""}`
+    : "Not provided — request a quote";
 
   return (
     <div className="pg-page catalogue-part-page">
@@ -107,10 +112,15 @@ export function CatalogueProductPage({ slug }: { slug: string }) {
               <div><dt>Part number</dt><dd>{part.partNumber}</dd></div>
               <div><dt>Manufacturer</dt><dd>{part.manufacturer || "Not provided"}</dd></div>
               <div><dt>Equipment / compatible model</dt><dd>{partModelLabel(part.models)}</dd></div>
+              {part.fitment && <div><dt>Fitment area</dt><dd>{part.fitment}</dd></div>}
               <div><dt>Type</dt><dd>{partType ?? "Not provided"}</dd></div>
               <div><dt>Subcategory</dt><dd>{part.subcategory ?? "Not provided"}</dd></div>
+              {part.condition && <div><dt>Condition</dt><dd>{part.condition}</dd></div>}
               <div><dt>Availability</dt><dd>{part.availability ?? "Not provided"}</dd></div>
-              <div><dt>Price</dt><dd>Not provided — request a quote</dd></div>
+              {part.leadTime && <div><dt>Lead time</dt><dd>{part.leadTime}</dd></div>}
+              {part.moq && <div><dt>Minimum order</dt><dd>{part.moq}</dd></div>}
+              {part.origin && <div><dt>Origin</dt><dd>{part.origin}</dd></div>}
+              <div><dt>Price</dt><dd>{priceLabel}</dd></div>
             </dl>
             {part.alternateDescriptions.length > 0 && (
               <div className="catalogue-part-detail__alternates">
@@ -124,6 +134,18 @@ export function CatalogueProductPage({ slug }: { slug: string }) {
                 <dl>{part.specifications.map((spec) => <div key={spec.label}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}</dl>
               ) : <p>Not provided in the source catalogue.</p>}
             </div>
+            {part.crossReferences && part.crossReferences.length > 0 && (
+              <div className="catalogue-part-detail__alternates">
+                <h2>Cross-references</h2>
+                <ul>{part.crossReferences.map((reference) => <li key={reference}>{reference}</li>)}</ul>
+              </div>
+            )}
+            {part.mechanicNotes && (
+              <div className="catalogue-part-detail__alternates">
+                <h2>Mechanic notes</h2>
+                <p>{part.mechanicNotes}</p>
+              </div>
+            )}
             <div className="catalogue-part-detail__actions">
               <button type="button" className="ns-btn ns-btn--dark ns-btn--lg" onClick={() => add(part)} disabled={inCart}>
                 <CartIcon /> {inCart ? "Added" : "Add to Cart"}

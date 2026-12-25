@@ -95,14 +95,12 @@ export function QuotePage() {
     () => normalizeWhatsAppNumber(whatsapp, selectedCountry?.name ?? country),
     [whatsapp, selectedCountry, country],
   );
-  const pricedItems = items.filter(({ product }) => !isCataloguePartProduct(product) && product.price > 0);
+  const pricedItems = items.filter(({ product }) => typeof product.price === "number" && product.price > 0);
   const allPriced = items.length > 0 && pricedItems.length === items.length;
   const pricedTotal = pricedItems.reduce((total, { product, quantity }) =>
-    !isCataloguePartProduct(product) ? total + product.price * quantity : total, 0);
+    typeof product.price === "number" ? total + product.price * quantity : total, 0);
   const firstPricedItem = pricedItems[0];
-  const currency = firstPricedItem && !isCataloguePartProduct(firstPricedItem.product)
-    ? firstPricedItem.product.currency
-    : "CAD";
+  const currency = firstPricedItem?.product.currency ?? "USD";
 
   useEffect(() => {
     if (!user) return;
@@ -160,7 +158,7 @@ export function QuotePage() {
         ? partModelLabel(product.models)
         : [product.equipmentBrand, product.equipmentModel].filter(Boolean).join(" · ") || null;
       return {
-        productId: product.id,
+        productId: (isCataloguePart ? product.productId : undefined) ?? product.id,
         name: product.name,
         slug: product.slug,
         partNumber: product.partNumber ?? null,
@@ -524,7 +522,11 @@ export function QuotePage() {
                   {items.map(({ product, quantity }) => {
                     const isCataloguePart = isCataloguePartProduct(product);
                     const image = productImage(product);
-                    const lineTotal = !isCataloguePart && product.price > 0 ? product.price * quantity : null;
+                    const lineTotal = !isCataloguePart && product.price > 0
+                      ? product.price * quantity
+                      : isCataloguePart && typeof product.price === "number" && product.price > 0
+                        ? product.price * quantity
+                        : null;
                     const stockLabel = isCataloguePart
                       ? product.availability ?? ""
                       : availabilityLabel(product.availability);
@@ -602,12 +604,12 @@ export function QuotePage() {
                             <span className="quote-item__label">Reference</span>
                             <strong>
                               {lineTotal !== null
-                                ? formatPrice(lineTotal, currency)
+                                ? formatPrice(lineTotal, product.currency ?? "USD")
                                 : "Price on request"}
                             </strong>
                             <small>
-                              {!isCataloguePart && product.price > 0
-                                ? `${formatPrice(product.price, currency)} each`
+                              {lineTotal !== null
+                                ? `${formatPrice(product.price as number, product.currency ?? "USD")} each`
                                 : "Confirmed by specialist"}
                             </small>
                           </div>

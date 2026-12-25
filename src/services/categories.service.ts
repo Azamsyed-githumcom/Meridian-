@@ -92,6 +92,7 @@ export async function createAdminCategory(data: Payload) {
       image: imageUrl,
       image_url: imageUrl,
       position,
+      is_active: data.isActive !== undefined ? Boolean(data.isActive) : true,
       subcategories: Array.isArray(data.subcategories) ? data.subcategories : [],
       updated_at: now,
     })
@@ -137,6 +138,7 @@ export async function updateAdminCategory(categoryId: string, data: Payload) {
     updated_at: new Date().toISOString(),
   };
   if (Array.isArray(data.subcategories)) patch.subcategories = data.subcategories;
+  if (data.isActive !== undefined) patch.is_active = Boolean(data.isActive);
 
   const { data: updated, error } = await client.from("categories").update(patch).eq("id", categoryId).select("*").single();
   if (error) throw toApiError(error);

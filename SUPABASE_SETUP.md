@@ -25,8 +25,10 @@ Run all files in `supabase/migrations/` through the Supabase SQL Editor in this 
 8. `008_rls_policies.sql`
 9. `009_indexes_and_grants.sql`
 10. `010_single_admin_guard.sql`
+11. `011_dashboard_fixes.sql`
+12. `012_catalogue_publication_and_snapshots.sql`
 
-All migrations use `begin/commit` where appropriate. Run each file completely before proceeding to the next.
+All migrations use `begin/commit` where appropriate. Run each file completely before proceeding to the next. Verify live objects before applying pending migrations; the SQL Editor does not automatically populate Supabase CLI migration history.
 
 ## 3. Authentication
 

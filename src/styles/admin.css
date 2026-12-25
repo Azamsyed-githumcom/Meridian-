@@ -541,6 +541,7 @@ a.ad-kpi:hover .ad-kpi-arrow { transform: translate(2px, -2px); opacity: 1; colo
   flex-wrap: wrap;
 }
 .ad-card-head > div { min-width: 0; }
+.ad-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ad-card-head-center { align-items: center; }
 .ad-tabs { margin-bottom: 16px; }
 .ad-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
